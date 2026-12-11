@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Interactivo — Villarrica</title>
 
-  <!-- Leaflet CSS -->
+  <!-- Tipografía moderna Inter + Leaflet CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <style>
@@ -13,146 +16,175 @@
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     html, body, #mapa {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0f172a;
+      background-color: #090d16;
     }
 
-    /* Encabezado superior propio */
+    /* Encabezado superior flotante estilo ejecutivo */
     .barra-titulo {
       position: fixed;
-      top: 16px;
+      top: 18px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       color: #f8fafc;
-      padding: 10px 22px;
+      padding: 10px 24px;
       border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.45);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
       z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
       white-space: nowrap;
     }
 
-    /* Paneles flotantes translúcidos */
+    .indicador-vivo {
+      width: 8px;
+      height: 8px;
+      background-color: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    /* Contenedores base de paneles flotantes */
     .panel-flotante {
       position: fixed;
       bottom: 24px;
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.65);
-      border-radius: 14px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 18px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.32), 0 1px 3px rgba(0, 0, 0, 0.1);
       z-index: 1000;
       overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
 
     .panel-header {
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      padding: 12px 16px;
+      padding: 13px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .panel-header-titulo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .panel-header h2 {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
     }
 
     .btn-toggle {
-      background: rgba(255, 255, 255, 0.16);
-      border: none;
-      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f1f5f9;
       font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 6px;
+      padding: 4px 11px;
+      border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
+      transition: all 0.2s ease;
     }
 
     .btn-toggle:hover {
-      background: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.25);
     }
 
     .panel-body {
-      padding: 14px 16px;
+      padding: 16px 18px;
     }
 
     .panel-body.oculto {
       display: none;
     }
 
-    /* PANEL IZQUIERDO: CONTROL DE CAPAS Y DIAGNÓSTICO */
+    /* ================= PANEL IZQUIERDO: CONTROLES Y MÉTRICAS ================= */
     .panel-izquierdo {
       left: 20px;
       width: 390px;
     }
 
     .subtitulo-seccion {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: #475569;
-      margin-bottom: 8px;
+      letter-spacing: 0.7px;
+      color: #64748b;
+      margin-bottom: 9px;
     }
 
     .control-capa {
-      background: rgba(255, 255, 255, 0.92);
+      background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px 11px;
-      margin-bottom: 8px;
+      border-radius: 12px;
+      padding: 10px 13px;
+      margin-bottom: 9px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
+      transition: border-color 0.2s;
+    }
+
+    .control-capa:hover {
+      border-color: #94a3b8;
     }
 
     .capa-fila-sup {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 5px;
+      margin-bottom: 6px;
     }
 
     .capa-label {
       display: flex;
       align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 700;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
       color: #0f172a;
       cursor: pointer;
     }
 
     .capa-label input {
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       cursor: pointer;
       accent-color: #0284c7;
     }
 
-    .opacidad-val {
+    .opacidad-badge {
       font-size: 11px;
       font-weight: 700;
       color: #0284c7;
-      min-width: 34px;
-      text-align: right;
+      background: #e0f2fe;
+      padding: 2px 7px;
+      border-radius: 6px;
     }
 
     input[type="range"] {
       width: 100%;
+      height: 5px;
       cursor: pointer;
       accent-color: #0284c7;
     }
@@ -160,31 +192,32 @@
     .grid-metricas {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 9px;
       margin-top: 10px;
     }
 
     .card-metrica {
-      background: rgba(255, 255, 255, 0.92);
+      background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px 10px;
+      border-radius: 12px;
+      padding: 10px 12px;
     }
 
     .card-metrica.full {
       grid-column: span 2;
       border-left: 4px solid #dc2626;
-      background: rgba(254, 242, 242, 0.94);
+      background: linear-gradient(90deg, #fef2f2 0%, #ffffff 100%);
     }
 
     .metrica-label {
-      font-size: 10px;
-      color: #475569;
+      font-size: 10.5px;
+      color: #64748b;
       font-weight: 600;
+      margin-bottom: 2px;
     }
 
     .metrica-valor {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
       color: #0f172a;
     }
@@ -193,113 +226,183 @@
       color: #b91c1c;
     }
 
-    /* PANEL DERECHO: LEYENDA VINCULADA */
+    /* ================= PANEL DERECHO: LEYENDA ESTÉTICA ================= */
     .panel-derecho {
       right: 20px;
-      width: 355px;
+      width: 375px;
     }
 
-    .tabs {
+    .segmented-tabs {
       display: flex;
-      gap: 6px;
-      margin-bottom: 12px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+      margin-bottom: 14px;
     }
 
     .tab-btn {
       flex: 1;
-      padding: 7px 6px;
-      border: 1px solid #cbd5e1;
-      background: #f1f5f9;
-      color: #334155;
-      border-radius: 8px;
+      padding: 8px 6px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      border-radius: 9px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.2s;
-      text-align: center;
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .tab-btn:hover:not(.activo) {
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.5);
     }
 
     .tab-btn.activo {
-      background: #0284c7;
-      color: #ffffff;
-      border-color: #0284c7;
-      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
     }
 
-    .categoria-info {
+    .cabecera-categoria {
       margin-bottom: 10px;
     }
 
     .categoria-titulo {
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: 800;
       color: #0f172a;
-      margin-bottom: 2px;
+      margin-bottom: 3px;
+      letter-spacing: -0.2px;
     }
 
     .categoria-desc {
-      font-size: 11px;
-      color: #475569;
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+
+    .barra-espectro-container {
+      margin-bottom: 12px;
+    }
+
+    .barra-espectro {
+      height: 8px;
+      width: 100%;
+      border-radius: 999px;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: background 0.3s ease;
+    }
+
+    .etiquetas-espectro {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: #64748b;
+      margin-top: 4px;
     }
 
     .lista-rangos {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
     }
 
     .item-rango {
       display: flex;
       align-items: center;
-      background: rgba(255, 255, 255, 0.94);
+      background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 7px 10px;
-      gap: 10px;
+      border-radius: 11px;
+      padding: 8px 12px;
+      gap: 12px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
 
-    .color-pill {
-      width: 18px;
-      height: 18px;
-      border-radius: 5px;
+    .item-rango:hover {
+      transform: translateX(-3px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .swatch-color {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
       flex-shrink: 0;
-      border: 1px solid rgba(0, 0, 0, 0.15);
+      border: 1px solid rgba(0, 0, 0, 0.12);
     }
 
     .texto-rango {
       display: flex;
       flex-direction: column;
+      flex: 1;
+    }
+
+    .rango-fila-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
     .rango-valor {
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 700;
       color: #0f172a;
     }
 
+    .rango-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
     .rango-detalle {
-      font-size: 10.5px;
-      color: #475569;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Estilo del control nativo de mapas base de Leaflet */
+    .leaflet-control-layers {
+      border-radius: 12px !important;
+      border: 1px solid rgba(148, 163, 184, 0.6) !important;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25) !important;
+      padding: 6px 10px !important;
+      font-size: 12px !important;
+      font-weight: 600 !important;
     }
   </style>
 </head>
 <body>
 
   <div class="barra-titulo">
+    <span class="indicador-vivo"></span>
     VISOR URBANO INTERACTIVO — VILLARRICA (NOV – DIC 2026)
   </div>
 
   <div id="mapa"></div>
 
-  <!-- PANEL IZQUIERDO: CONTROL DE CAPAS, TRANSPARENCIA Y RESUMEN -->
+  <!-- PANEL IZQUIERDO: CONTROL DE CAPAS Y DIAGNÓSTICO -->
   <div class="panel-flotante panel-izquierdo">
     <div class="panel-header">
-      <h2>CAPAS Y DIAGNÓSTICO URBANO</h2>
+      <div class="panel-header-titulo">
+        <span>🎛️</span>
+        <h2>Capas y Diagnóstico Urbano</h2>
+      </div>
       <button class="btn-toggle" onclick="alternarPanel('bodyIzquierdo', this)">Ocultar</button>
     </div>
 
     <div class="panel-body" id="bodyIzquierdo">
-      <div class="subtitulo-seccion">Control de Capas y Opacidad</div>
+      <div class="subtitulo-seccion">Visibilidad y Opacidad</div>
 
       <!-- Control Temperatura -->
       <div class="control-capa">
@@ -308,7 +411,7 @@
             <input type="checkbox" id="chkTemp" checked onchange="toggleCapa('temperatura', this.checked)">
             🌡️ Temperatura Superficial (°C)
           </label>
-          <span class="opacidad-val" id="valTemp">82%</span>
+          <span class="opacidad-badge" id="valTemp">82%</span>
         </div>
         <input type="range" min="0" max="1" step="0.05" value="0.82" oninput="cambiarOpacidad('temperatura', this.value, 'valTemp')">
       </div>
@@ -320,7 +423,7 @@
             <input type="checkbox" id="chkHum" onchange="toggleCapa('humedad', this.checked)">
             🔥 Humedad Vegetal (Riesgo)
           </label>
-          <span class="opacidad-val" id="valHum">85%</span>
+          <span class="opacidad-badge" id="valHum">85%</span>
         </div>
         <input type="range" min="0" max="1" step="0.05" value="0.85" oninput="cambiarOpacidad('humedad', this.value, 'valHum')">
       </div>
@@ -332,12 +435,12 @@
             <input type="checkbox" id="chkAlt" checked onchange="toggleCapa('altura', this.checked)">
             🏢 Altura de Edificaciones
           </label>
-          <span class="opacidad-val" id="valAlt">95%</span>
+          <span class="opacidad-badge" id="valAlt">95%</span>
         </div>
         <input type="range" min="0" max="1" step="0.05" value="0.95" oninput="cambiarOpacidad('altura', this.value, 'valAlt')">
       </div>
 
-      <div class="subtitulo-seccion" style="margin-top: 12px;">Resumen del Área de Estudio</div>
+      <div class="subtitulo-seccion" style="margin-top: 14px;">Indicadores Clave del Polígono</div>
       <div class="grid-metricas">
         <div class="card-metrica">
           <div class="metrica-label">🏢 Edificaciones</div>
@@ -355,23 +458,34 @@
     </div>
   </div>
 
-  <!-- PANEL DERECHO: LEYENDA VINCULADA -->
+  <!-- PANEL DERECHO: LEYENDA ESTÉTICA VINCULADA -->
   <div class="panel-flotante panel-derecho">
     <div class="panel-header">
-      <h2>LEYENDA INTERACTIVA</h2>
+      <div class="panel-header-titulo">
+        <span>🎨</span>
+        <h2>Simbología y Rangos</h2>
+      </div>
       <button class="btn-toggle" onclick="alternarPanel('bodyDerecho', this)">Ocultar</button>
     </div>
 
     <div class="panel-body" id="bodyDerecho">
-      <div class="tabs">
+      <div class="segmented-tabs">
         <button class="tab-btn activo" id="tab-temperatura" onclick="seleccionarLeyenda('temperatura', true)">🌡️ Temp.</button>
         <button class="tab-btn" id="tab-humedad" onclick="seleccionarLeyenda('humedad', true)">🔥 Humedad</button>
         <button class="tab-btn" id="tab-altura" onclick="seleccionarLeyenda('altura', true)">🏢 Altura</button>
       </div>
 
-      <div class="categoria-info">
+      <div class="cabecera-categoria">
         <div class="categoria-titulo" id="catTitulo"></div>
         <div class="categoria-desc" id="catDesc"></div>
+      </div>
+
+      <div class="barra-espectro-container">
+        <div class="barra-espectro" id="barraEspectro"></div>
+        <div class="etiquetas-espectro">
+          <span id="etiquetaMin"></span>
+          <span id="etiquetaMax"></span>
+        </div>
       </div>
 
       <div class="lista-rangos" id="listaRangos"></div>
@@ -385,12 +499,12 @@
     // =========================================================================
     // 1. PEGA AQUÍ LAS 3 URLs QUE IMPRIMIÓ LA CONSOLA DE GOOGLE EARTH ENGINE
     // =========================================================================
-    const URL_TEMPERATURA = "PEGA_AQUI_URL_TEMPERATURA";
-    const URL_HUMEDAD     = "PEGA_AQUI_URL_HUMEDAD";
-    const URL_ALTURA      = "PEGA_AQUI_URL_ALTURA";
+    const URL_TEMPERATURA = "https://earthengine.googleapis.com/v1/projects/just-clover-515112-s0/maps/b09df1624519fb88d0be6fb01c4ba820-6e275d5be969fd15b7ea4768971109ff/tiles/%7Bz%7D/%7Bx%7D/%7By%7D";
+    const URL_HUMEDAD     = "https://earthengine.googleapis.com/v1/projects/just-clover-515112-s0/maps/c8abfdfeb3547289a40568ac01114978-0e68444d4bf967120e681f50af79a25a/tiles/%7Bz%7D/%7Bx%7D/%7By%7D";
+    const URL_ALTURA      = "https://earthengine.googleapis.com/v1/projects/just-clover-515112-s0/maps/8195e27728ae99c6dcd59ce70330c8cb-03659e9c9241ade86027841eff7151c2/tiles/%7Bz%7D/%7Bx%7D/%7By%7D";
 
     // =========================================================================
-    // 2. INICIALIZAR MAPA LEAFLET (SIN BUSCADOR DE GEE Y CON RUEDA LIBRE)
+    // 2. INICIALIZAR MAPA LEAFLET CON IMAGEN SATELITAL DE FONDO
     // =========================================================================
     const mapa = L.map('mapa', {
       center: [-39.2855, -72.2275],
@@ -399,32 +513,43 @@
       scrollWheelZoom: true
     });
 
-    // Mapa base satelital + etiquetas de calles
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Satélite Esri | Datos GEE Villarrica',
-      maxZoom: 19
+    // Capas base satelitales y cartográficas
+    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      attribution: 'Satélite Google Hybrid | Análisis GEE Villarrica',
+      maxZoom: 20
     }).addTo(mapa);
 
-    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      opacity: 0.85
-    }).addTo(mapa);
+    const esriSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Satélite Esri World Imagery',
+      maxZoom: 19
+    });
+
+    const mapaCalles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: 'OpenStreetMap',
+      maxZoom: 19
+    });
+
+    // Selector de mapa base arriba a la izquierda
+    L.control.layers({
+      "🛰️ Satélite Híbrido (Google)": googleHybrid,
+      "🌍 Satélite Puro (Esri)": esriSatelite,
+      "🗺️ Mapa Callejero": mapaCalles
+    }, null, { position: 'topleft' }).addTo(mapa);
 
     // =========================================================================
-    // 3. CAPAS DE GOOGLE EARTH ENGINE
+    // 3. CAPAS TEMÁTICAS DE GOOGLE EARTH ENGINE
     // =========================================================================
     const capas = {
-      temperatura: L.tileLayer(URL_TEMPERATURA, { opacity: 0.82, maxZoom: 19 }),
-      humedad:     L.tileLayer(URL_HUMEDAD,     { opacity: 0.85, maxZoom: 19 }),
-      altura:      L.tileLayer(URL_ALTURA,      { opacity: 0.95, maxZoom: 19 })
+      temperatura: L.tileLayer(URL_TEMPERATURA, { opacity: 0.82, maxZoom: 20 }),
+      humedad:     L.tileLayer(URL_HUMEDAD,     { opacity: 0.85, maxZoom: 20 }),
+      altura:      L.tileLayer(URL_ALTURA,      { opacity: 0.95, maxZoom: 20 })
     };
 
-    // Capas visibles por defecto al abrir
     capas.temperatura.addTo(mapa);
     capas.altura.addTo(mapa);
 
     // =========================================================================
-    // 4. VINCULACIÓN ENTRE CONTROLES, LEYENDA Y MAPA
+    // 4. LÓGICA DE INTERACCIÓN Y LEYENDA ESTÉTICA
     // =========================================================================
     function toggleCapa(nombre, visible) {
       if (visible) {
@@ -442,36 +567,45 @@
 
     const datosLeyenda = {
       temperatura: {
-        titulo: "🌡️ Temperatura Superficial Urbana (°C)",
-        desc: "Condición térmica promedio en superficie (Nov – Dic 2026)",
+        titulo: "Temperatura Superficial Urbana (°C)",
+        desc: "Distribución térmica promedio en superficie (Nov – Dic 2026)",
+        gradiente: "linear-gradient(90deg, #1d4ed8 0%, #38bdf8 25%, #fde047 50%, #f97316 75%, #b91c1c 100%)",
+        min: "Más fresco (< 20 °C)",
+        max: "Calor extremo (> 32 °C)",
         items: [
-          { color: "#1d4ed8", valor: "< 20 °C — Zona Fresca", detalle: "Vegetación densa, sombra y quebradas húmedas" },
-          { color: "#38bdf8", valor: "20 – 24 °C — Confort Térmico", detalle: "Plazas, parques y vegetación urbana activa" },
-          { color: "#fde047", valor: "24 – 28 °C — Templado", detalle: "Tejido residencial de densidad media" },
-          { color: "#f97316", valor: "28 – 32 °C — Isla de Calor Moderada", detalle: "Techos metálicos y vías pavimentadas" },
-          { color: "#b91c1c", valor: "> 32 °C — Foco Crítico de Calor", detalle: "Galpones, comercio y suelo expuesto" }
+          { color: "#1d4ed8", badgeBg: "#dbeafe", badgeFg: "#1e40af", tag: "Fresco", valor: "< 20 °C", detalle: "Vegetación densa, sombra y quebradas húmedas" },
+          { color: "#38bdf8", badgeBg: "#e0f2fe", badgeFg: "#0369a1", tag: "Confort", valor: "20 – 24 °C", detalle: "Plazas, parques y arbolado urbano activo" },
+          { color: "#fde047", badgeBg: "#fef9c3", badgeFg: "#854d0e", tag: "Templado", valor: "24 – 28 °C", detalle: "Tejido residencial de densidad media" },
+          { color: "#f97316", badgeBg: "#ffedd5", badgeFg: "#9a3412", tag: "Isla Calor", valor: "28 – 32 °C", detalle: "Techos metálicos y vías pavimentadas" },
+          { color: "#b91c1c", badgeBg: "#fee2e2", badgeFg: "#991b1b", tag: "Crítico", valor: "> 32 °C", detalle: "Galpones, comercio y suelo expuesto" }
         ]
       },
       humedad: {
-        titulo: "🔥 Humedad de la Vegetación y Riesgo",
-        desc: "Disponibilidad hídrica del follaje y susceptibilidad a incendios",
+        titulo: "Humedad Vegetal y Riesgo de Incendio",
+        desc: "Disponibilidad hídrica del follaje en interfaz urbano-rural",
+        gradiente: "linear-gradient(90deg, #b91c1c 0%, #f97316 25%, #fde047 50%, #84cc16 75%, #15803d 100%)",
+        min: "Riesgo Crítico (Seco)",
+        max: "Riesgo Muy Bajo (Húmedo)",
         items: [
-          { color: "#b91c1c", valor: "Riesgo Crítico — Muy Seco", detalle: "Vegetación deshidratada; alta inflamabilidad" },
-          { color: "#f97316", valor: "Riesgo Alto — Estrés Hídrico", detalle: "Baja humedad foliar; prioridad de cortafuegos" },
-          { color: "#fde047", valor: "Riesgo Moderado — Intermedio", detalle: "Vegetación soleada o en transición" },
-          { color: "#84cc16", valor: "Riesgo Bajo — Vegetación Saludable", detalle: "Cobertura vegetal con buen contenido de agua" },
-          { color: "#15803d", valor: "Riesgo Muy Bajo — Muy Húmedo", detalle: "Vegetación densa, vigorosa y ribereña" }
+          { color: "#b91c1c", badgeBg: "#fee2e2", badgeFg: "#991b1b", tag: "Crítico", valor: "Vegetación Muy Seca", detalle: "Deshidratación severa; alta inflamabilidad" },
+          { color: "#f97316", badgeBg: "#ffedd5", badgeFg: "#9a3412", tag: "Alto", valor: "Estrés Hídrico", detalle: "Baja humedad foliar; prioridad de cortafuegos" },
+          { color: "#fde047", badgeBg: "#fef9c3", badgeFg: "#854d0e", tag: "Moderado", valor: "Humedad Intermedia", detalle: "Pastizales o vegetación expuesta al sol" },
+          { color: "#84cc16", badgeBg: "#ecfccb", badgeFg: "#3f6212", tag: "Bajo", valor: "Vegetación Saludable", detalle: "Cobertura con buen contenido hídrico" },
+          { color: "#15803d", badgeBg: "#dcfce7", badgeFg: "#166534", tag: "Mínimo", valor: "Muy Húmedo", detalle: "Bosque denso, vigoroso y vegetación ribereña" }
         ]
       },
       altura: {
-        titulo: "🏢 Altura de Edificaciones y Pisos",
-        desc: "Clasificación vertical de construcciones urbanas en Villarrica",
+        titulo: "Altura de Edificaciones y Pisos",
+        desc: "Morfología vertical del parque edificado en Villarrica",
+        gradiente: "linear-gradient(90deg, #3b82f6 0%, #10b981 25%, #facc15 50%, #f97316 75%, #dc2626 100%)",
+        min: "1 Piso (< 3,5 m)",
+        max: "+7 Pisos (> 20 m)",
         items: [
-          { color: "#3b82f6", valor: "< 3,5 m (1 piso)", detalle: "Viviendas bajas, cabañas, bodegas y galpones" },
-          { color: "#10b981", valor: "3,5 – 6,5 m (2 pisos)", detalle: "Casas residenciales y comercio local" },
-          { color: "#facc15", valor: "6,5 – 12,0 m (3 - 4 pisos)", detalle: "Edificios bajos, apart-hoteles e institucional" },
-          { color: "#f97316", valor: "12,0 – 20,0 m (5 - 6 pisos)", detalle: "Departamentos mediana densidad y hotelería" },
-          { color: "#dc2626", valor: "> 20,0 m (+7 pisos)", detalle: "Torres en altura (borde costero y eje céntrico)" }
+          { color: "#3b82f6", badgeBg: "#dbeafe", badgeFg: "#1e40af", tag: "1 Piso", valor: "< 3,5 metros", detalle: "Viviendas bajas, cabañas, bodegas y galpones" },
+          { color: "#10b981", badgeBg: "#d1fae5", badgeFg: "#065f46", tag: "2 Pisos", valor: "3,5 – 6,5 metros", detalle: "Casas residenciales y comercio de barrio" },
+          { color: "#facc15", badgeBg: "#fef9c3", badgeFg: "#854d0e", tag: "3-4 Pisos", valor: "6,5 – 12,0 metros", detalle: "Edificios bajos, apart-hoteles e institucional" },
+          { color: "#f97316", badgeBg: "#ffedd5", badgeFg: "#9a3412", tag: "5-6 Pisos", valor: "12,0 – 20,0 metros", detalle: "Departamentos de mediana densidad y hotelería" },
+          { color: "#dc2626", badgeBg: "#fee2e2", badgeFg: "#991b1b", tag: "+7 Pisos", valor: "> 20,0 metros", detalle: "Torres en altura (borde costero y eje céntrico)" }
         ]
       }
     };
@@ -493,6 +627,9 @@
       const data = datosLeyenda[clave];
       document.getElementById('catTitulo').textContent = data.titulo;
       document.getElementById('catDesc').textContent = data.desc;
+      document.getElementById('barraEspectro').style.background = data.gradiente;
+      document.getElementById('etiquetaMin').textContent = data.min;
+      document.getElementById('etiquetaMax').textContent = data.max;
 
       const contenedor = document.getElementById('listaRangos');
       contenedor.innerHTML = '';
@@ -500,10 +637,14 @@
       data.items.forEach(item => {
         const div = document.createElement('div');
         div.className = 'item-rango';
+        div.style.borderLeft = `4px solid ${item.color}`;
         div.innerHTML = `
-          <div class="color-pill" style="background-color: ${item.color};"></div>
+          <div class="swatch-color" style="background-color: ${item.color}; box-shadow: 0 2px 6px ${item.color}66;"></div>
           <div class="texto-rango">
-            <span class="rango-valor">${item.valor}</span>
+            <div class="rango-fila-top">
+              <span class="rango-valor">${item.valor}</span>
+              <span class="rango-tag" style="background-color: ${item.badgeBg}; color: ${item.badgeFg};">${item.tag}</span>
+            </div>
             <span class="rango-detalle">${item.detalle}</span>
           </div>
         `;
