@@ -3,25 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visor Urbano Villarrica</title>
+  <title>Visor Urbano Interactivo — Villarrica</title>
   <style>
     * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     }
-    html, body {
+
+    body, html {
       width: 100%;
       height: 100%;
       overflow: hidden;
       background-color: #0f172a;
     }
-    .contenedor-visor {
+
+    /* Contenedor que recorta la barra superior de GEE */
+    .contenedor-mapa {
       position: relative;
       width: 100%;
       height: 100%;
       overflow: hidden;
     }
+
     iframe {
       position: absolute;
       top: -64px;
@@ -29,12 +34,250 @@
       width: 100%;
       height: calc(100% + 64px);
       border: none;
+      z-index: 1;
+    }
+
+    /* Leyenda flotante profesional en HTML */
+    .panel-leyenda {
+      position: fixed;
+      bottom: 24px;
+      right: 20px;
+      width: 340px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      z-index: 10;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .leyenda-header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .leyenda-header h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .btn-toggle {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: #ffffff;
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .btn-toggle:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .leyenda-body {
+      padding: 12px 14px;
+    }
+
+    .leyenda-body.oculto {
+      display: none;
+    }
+
+    /* Pestañas interactivas */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 7px 6px;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .tab-btn.activo {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+    }
+
+    .categoria-info {
+      margin-bottom: 10px;
+    }
+
+    .categoria-titulo {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .categoria-desc {
+      font-size: 11px;
+      color: #475569;
+    }
+
+    /* Filas de rangos con colores representativos */
+    .lista-rangos {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .item-rango {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      gap: 10px;
+    }
+
+    .color-pill {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .texto-rango {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rango-valor {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .rango-detalle {
+      font-size: 10.5px;
+      color: #475569;
     }
   </style>
 </head>
 <body>
-  <div class="contenedor-visor">
+
+  <div class="contenedor-mapa">
     <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
   </div>
+
+  <!-- Leyenda Interactivo HTML -->
+  <div class="panel-leyenda">
+    <div class="leyenda-header">
+      <h2>LEYENDA INTERACTIVA — VILLARRICA</h2>
+      <button class="btn-toggle" id="btnToggle" onclick="alternarLeyenda()">Ocultar</button>
+    </div>
+
+    <div class="leyenda-body" id="leyendaBody">
+      <div class="tabs">
+        <button class="tab-btn activo" onclick="mostrarCategoria('temperatura', this)">🌡️ Temp.</button>
+        <button class="tab-btn" onclick="mostrarCategoria('humedad', this)">🔥 Humedad</button>
+        <button class="tab-btn" onclick="mostrarCategoria('altura', this)">🏢 Altura</button>
+      </div>
+
+      <div class="categoria-info">
+        <div class="categoria-titulo" id="catTitulo"></div>
+        <div class="categoria-desc" id="catDesc"></div>
+      </div>
+
+      <div class="lista-rangos" id="listaRangos"></div>
+    </div>
+  </div>
+
+  <script>
+    const datosLeyenda = {
+      temperatura: {
+        titulo: "🌡️ Temperatura Superficial Urbana (°C)",
+        desc: "Condición térmica promedio en superficie (Nov – Dic 2026)",
+        items: [
+          { color: "#1d4ed8", valor: "< 20 °C — Zona Fresca", detalle: "Vegetación densa, sombra y quebradas húmedas" },
+          { color: "#38bdf8", valor: "20 – 24 °C — Confort Térmico", detalle: "Plazas, parques y vegetación urbana activa" },
+          { color: "#fde047", valor: "24 – 28 °C — Templado", detalle: "Tejido residencial de densidad media" },
+          { color: "#f97316", valor: "28 – 32 °C — Isla de Calor Moderada", detalle: "Techos metálicos y vías pavimentadas" },
+          { color: "#b91c1c", valor: "> 32 °C — Foco Crítico de Calor", detalle: "Galpones, comercio y suelo expuesto" }
+        ]
+      },
+      humedad: {
+        titulo: "🔥 Humedad de la Vegetación y Riesgo",
+        desc: "Disponibilidad hídrica del follaje y susceptibilidad a incendios",
+        items: [
+          { color: "#b91c1c", valor: "Riesgo Crítico — Muy Seco", detalle: "Vegetación deshidratada; alta inflamabilidad" },
+          { color: "#f97316", valor: "Riesgo Alto — Estrés Hídrico", detalle: "Baja humedad foliar; prioridad de cortafuegos" },
+          { color: "#fde047", valor: "Riesgo Moderado — Intermedio", detalle: "Vegetación soleada o en transición" },
+          { color: "#84cc16", valor: "Riesgo Bajo — Vegetación Saludable", detalle: "Cobertura vegetal con buen contenido de agua" },
+          { color: "#15803d", valor: "Riesgo Muy Bajo — Muy Húmedo", detalle: "Vegetación densa, vigorosa y ribereña" }
+        ]
+      },
+      altura: {
+        titulo: "🏢 Altura de Edificaciones y Pisos",
+        desc: "Clasificación vertical de construcciones urbanas en Villarrica",
+        items: [
+          { color: "#3b82f6", valor: "< 3,5 m (1 piso)", detalle: "Viviendas bajas, cabañas, bodegas y galpones" },
+          { color: "#10b981", valor: "3,5 – 6,5 m (2 pisos)", detalle: "Casas residenciales y comercio local" },
+          { color: "#facc15", valor: "6,5 – 12,0 m (3 - 4 pisos)", detalle: "Edificios bajos, apart-hoteles e institucional" },
+          { color: "#f97316", valor: "12,0 – 20,0 m (5 - 6 pisos)", detalle: "Departamentos mediana densidad y hotelería" },
+          { color: "#dc2626", valor: "> 20,0 m (+7 pisos)", detalle: "Torres en altura (borde costero y eje céntrico)" }
+        ]
+      }
+    };
+
+    function mostrarCategoria(clave, boton) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activo'));
+      if (boton) boton.classList.add('activo');
+
+      const data = datosLeyenda[clave];
+      document.getElementById('catTitulo').textContent = data.titulo;
+      document.getElementById('catDesc').textContent = data.desc;
+
+      const contenedor = document.getElementById('listaRangos');
+      contenedor.innerHTML = '';
+
+      data.items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'item-rango';
+        div.innerHTML = `
+          <div class="color-pill" style="background-color: ${item.color};"></div>
+          <div class="texto-rango">
+            <span class="rango-valor">${item.valor}</span>
+            <span class="rango-detalle">${item.detalle}</span>
+          </div>
+        `;
+        contenedor.appendChild(div);
+      });
+    }
+
+    function alternarLeyenda() {
+      const body = document.getElementById('leyendaBody');
+      const btn = document.getElementById('btnToggle');
+      body.classList.toggle('oculto');
+      btn.textContent = body.classList.contains('oculto') ? 'Mostrar' : 'Ocultar';
+    }
+
+    // Cargar categoría inicial
+    mostrarCategoria('temperatura', document.querySelector('.tab-btn'));
+  </script>
 </body>
 </html>
