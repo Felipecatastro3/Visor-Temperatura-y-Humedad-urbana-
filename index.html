@@ -19,7 +19,7 @@
       background-color: #0f172a;
     }
 
-    /* Contenedor que recorta la barra superior de GEE */
+    /* Recorte exacto de la barra superior de Google Earth Engine */
     .contenedor-mapa {
       position: relative;
       width: 100%;
@@ -37,62 +37,138 @@
       z-index: 1;
     }
 
-    /* Leyenda flotante profesional en HTML */
-    .panel-leyenda {
+    /* Estilo base compartido para ambos paneles flotantes */
+    .panel-flotante {
       position: fixed;
       bottom: 24px;
-      right: 20px;
-      width: 340px;
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.6);
-      border-radius: 12px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.65);
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
       z-index: 10;
       overflow: hidden;
       transition: all 0.3s ease;
     }
 
-    .leyenda-header {
-      background: #0f172a;
+    .panel-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      padding: 12px 15px;
+      padding: 12px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
-    .leyenda-header h2 {
+    .panel-header h2 {
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.4px;
     }
 
     .btn-toggle {
-      background: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.16);
       border: none;
       color: #ffffff;
       font-size: 11px;
-      padding: 4px 9px;
+      padding: 4px 10px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
+      transition: background 0.2s;
     }
 
     .btn-toggle:hover {
-      background: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.3);
     }
 
-    .leyenda-body {
-      padding: 12px 14px;
+    .panel-body {
+      padding: 14px 16px;
     }
 
-    .leyenda-body.oculto {
+    .panel-body.oculto {
       display: none;
     }
 
-    /* Pestañas interactivas */
+    /* ================= PANEL IZQUIERDO: DIAGNÓSTICO Y GUÍA ================= */
+    .panel-izquierdo {
+      left: 20px;
+      width: 390px;
+    }
+
+    .subtitulo-seccion {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #475569;
+      margin-bottom: 8px;
+    }
+
+    .grid-metricas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card-metrica {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .card-metrica.full {
+      grid-column: span 2;
+      border-left: 4px solid #dc2626;
+      background: rgba(254, 242, 242, 0.92);
+    }
+
+    .metrica-label {
+      font-size: 10.5px;
+      color: #475569;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .metrica-valor {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .card-metrica.full .metrica-valor {
+      color: #b91c1c;
+    }
+
+    .metrica-sub {
+      font-size: 10px;
+      color: #64748b;
+      margin-top: 1px;
+    }
+
+    .caja-instrucciones {
+      background: rgba(241, 245, 249, 0.9);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      color: #1e293b;
+      line-height: 1.45;
+    }
+
+    .caja-instrucciones strong {
+      color: #0369a1;
+    }
+
+    /* ================= PANEL DERECHO: LEYENDA INTERACTIVA ================= */
+    .panel-derecho {
+      right: 20px;
+      width: 350px;
+    }
+
     .tabs {
       display: flex;
       gap: 6px;
@@ -136,7 +212,6 @@
       color: #475569;
     }
 
-    /* Filas de rangos con colores representativos */
     .lista-rangos {
       display: flex;
       flex-direction: column;
@@ -146,7 +221,7 @@
     .item-rango {
       display: flex;
       align-items: center;
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.92);
       border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 7px 10px;
@@ -181,17 +256,55 @@
 <body>
 
   <div class="contenedor-mapa">
-    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+    <iframe src="PEGA_AQUI_EL_ENLACE_DE_TU_APP?hideHeader=true" allowfullscreen></iframe>
   </div>
 
-  <!-- Leyenda Interactivo HTML -->
-  <div class="panel-leyenda">
-    <div class="leyenda-header">
-      <h2>LEYENDA INTERACTIVA — VILLARRICA</h2>
-      <button class="btn-toggle" id="btnToggle" onclick="alternarLeyenda()">Ocultar</button>
+  <!-- PANEL IZQUIERDO: RESUMEN ESTADÍSTICO Y GUÍA -->
+  <div class="panel-flotante panel-izquierdo">
+    <div class="panel-header">
+      <h2>VISOR URBANO — VILLARRICA</h2>
+      <button class="btn-toggle" onclick="alternarPanel('bodyIzquierdo', this)">Ocultar</button>
     </div>
 
-    <div class="leyenda-body" id="leyendaBody">
+    <div class="panel-body" id="bodyIzquierdo">
+      <div class="subtitulo-seccion">Diagnóstico del Área de Estudio (Nov – Dic 2026)</div>
+
+      <div class="grid-metricas">
+        <div class="card-metrica">
+          <div class="metrica-label">🏢 Edificaciones</div>
+          <div class="metrica-valor">27.880</div>
+          <div class="metrica-sub">Construcciones catastradas</div>
+        </div>
+
+        <div class="card-metrica">
+          <div class="metrica-label">🌡️ Temp. Superficial</div>
+          <div class="metrica-valor">26,2 °C</div>
+          <div class="metrica-sub">Media | Máx: 45,2 °C</div>
+        </div>
+
+        <div class="card-metrica full">
+          <div class="metrica-label">🔥 Vegetación Seca en Riesgo Alto de Incendio</div>
+          <div class="metrica-valor">549,7 hectáreas</div>
+          <div class="metrica-sub">Zonas periurbanas con estrés hídrico crítico</div>
+        </div>
+      </div>
+
+      <div class="caja-instrucciones">
+        <strong>Cómo explorar el visor:</strong><br>
+        • <strong>Capas y transparencia:</strong> Usa el botón <em>Layers</em> (arriba a la derecha) para activar/desactivar capas y deslizar su opacidad.<br>
+        • <strong>Consulta puntual:</strong> Haz clic sobre cualquier edificio o sector del mapa para ver sus datos exactos en la barra superior.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL DERECHO: LEYENDA INTERACTIVA -->
+  <div class="panel-flotante panel-derecho">
+    <div class="panel-header">
+      <h2>LEYENDA INTERACTIVA — VILLARRICA</h2>
+      <button class="btn-toggle" onclick="alternarPanel('bodyDerecho', this)">Ocultar</button>
+    </div>
+
+    <div class="panel-body" id="bodyDerecho">
       <div class="tabs">
         <button class="tab-btn activo" onclick="mostrarCategoria('temperatura', this)">🌡️ Temp.</button>
         <button class="tab-btn" onclick="mostrarCategoria('humedad', this)">🔥 Humedad</button>
@@ -269,14 +382,12 @@
       });
     }
 
-    function alternarLeyenda() {
-      const body = document.getElementById('leyendaBody');
-      const btn = document.getElementById('btnToggle');
+    function alternarPanel(idBody, boton) {
+      const body = document.getElementById(idBody);
       body.classList.toggle('oculto');
-      btn.textContent = body.classList.contains('oculto') ? 'Mostrar' : 'Ocultar';
+      boton.textContent = body.classList.contains('oculto') ? 'Mostrar' : 'Ocultar';
     }
 
-    // Cargar categoría inicial
     mostrarCategoria('temperatura', document.querySelector('.tab-btn'));
   </script>
 </body>
