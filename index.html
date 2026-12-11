@@ -5,12 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Villarrica</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background-color: #0f172a; }
-    .contenedor-visor { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+    .contenedor-visor {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
     iframe {
       position: absolute;
-      top: -80px;
+      top: -80px; /* Oculta la barra superior y el buscador de GEE */
       left: 0;
       width: 100%;
       height: calc(100% + 80px);
@@ -26,12 +40,16 @@
       padding: 8px 18px;
       border-radius: 999px;
       border: 1px solid #38bdf8;
-      font-family: sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 12px;
-      font-weight: bold;
+      font-weight: 700;
       cursor: pointer;
       z-index: 9999;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      transition: background-color 0.2s ease;
+    }
+    .aviso-activar:hover {
+      background: #1e293b;
     }
   </style>
 </head>
