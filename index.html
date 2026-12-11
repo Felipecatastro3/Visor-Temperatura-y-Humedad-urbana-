@@ -19,7 +19,6 @@
       background-color: #0f172a;
     }
 
-    /* Recorte exacto de la barra superior de Google Earth Engine */
     .contenedor-mapa {
       position: relative;
       width: 100%;
@@ -37,11 +36,10 @@
       z-index: 1;
     }
 
-    /* Estilo base compartido para ambos paneles flotantes */
     .panel-flotante {
       position: fixed;
       bottom: 24px;
-      background: rgba(255, 255, 255, 0.86);
+      background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.65);
@@ -76,7 +74,6 @@
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
-      transition: background 0.2s;
     }
 
     .btn-toggle:hover {
@@ -91,10 +88,10 @@
       display: none;
     }
 
-    /* ================= PANEL IZQUIERDO: DIAGNÓSTICO Y GUÍA ================= */
+    /* PANEL IZQUIERDO */
     .panel-izquierdo {
       left: 20px;
-      width: 390px;
+      width: 380px;
     }
 
     .subtitulo-seccion {
@@ -114,7 +111,7 @@
     }
 
     .card-metrica {
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.92);
       border: 1px solid #e2e8f0;
       border-radius: 10px;
       padding: 9px 11px;
@@ -123,7 +120,7 @@
     .card-metrica.full {
       grid-column: span 2;
       border-left: 4px solid #dc2626;
-      background: rgba(254, 242, 242, 0.92);
+      background: rgba(254, 242, 242, 0.94);
     }
 
     .metrica-label {
@@ -150,7 +147,7 @@
     }
 
     .caja-instrucciones {
-      background: rgba(241, 245, 249, 0.9);
+      background: rgba(241, 245, 249, 0.92);
       border: 1px solid #cbd5e1;
       border-radius: 10px;
       padding: 10px 12px;
@@ -163,26 +160,26 @@
       color: #0369a1;
     }
 
-    /* ================= PANEL DERECHO: LEYENDA INTERACTIVA ================= */
+    /* PANEL DERECHO */
     .panel-derecho {
       right: 20px;
-      width: 350px;
+      width: 355px;
     }
 
     .tabs {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       margin-bottom: 12px;
     }
 
     .tab-btn {
       flex: 1;
-      padding: 7px 6px;
+      padding: 7px 4px;
       border: 1px solid #cbd5e1;
       background: #f1f5f9;
       color: #334155;
       border-radius: 8px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.2s;
@@ -221,7 +218,7 @@
     .item-rango {
       display: flex;
       align-items: center;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 7px 10px;
@@ -256,10 +253,10 @@
 <body>
 
   <div class="contenedor-mapa">
-    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+    <iframe id="visorGEE" src="" allowfullscreen></iframe>
   </div>
 
-  <!-- PANEL IZQUIERDO: RESUMEN ESTADÍSTICO Y GUÍA -->
+  <!-- PANEL IZQUIERDO -->
   <div class="panel-flotante panel-izquierdo">
     <div class="panel-header">
       <h2>VISOR URBANO — VILLARRICA</h2>
@@ -291,13 +288,14 @@
 
       <div class="caja-instrucciones">
         <strong>Cómo explorar el visor:</strong><br>
-        • <strong>Capas y transparencia:</strong> Usa el botón <em>Layers</em> (arriba a la derecha) para activar/desactivar capas y deslizar su opacidad.<br>
-        • <strong>Consulta puntual:</strong> Haz clic sobre cualquier edificio o sector del mapa para ver sus datos exactos en la barra superior.
+        • <strong>Cambio de capa:</strong> Usa los botones de la leyenda derecha para activar cada capa en el mapa.<br>
+        • <strong>Transparencia:</strong> Abre el botón <em>Layers</em> (arriba a la derecha) para combinar capas.<br>
+        • <strong>Consulta puntual:</strong> Haz clic sobre cualquier punto del mapa para ver sus valores arriba.
       </div>
     </div>
   </div>
 
-  <!-- PANEL DERECHO: LEYENDA INTERACTIVA -->
+  <!-- PANEL DERECHO: LEYENDA VINCULADA -->
   <div class="panel-flotante panel-derecho">
     <div class="panel-header">
       <h2>LEYENDA INTERACTIVA — VILLARRICA</h2>
@@ -306,9 +304,9 @@
 
     <div class="panel-body" id="bodyDerecho">
       <div class="tabs">
-        <button class="tab-btn activo" onclick="mostrarCategoria('temperatura', this)">🌡️ Temp.</button>
-        <button class="tab-btn" onclick="mostrarCategoria('humedad', this)">🔥 Humedad</button>
-        <button class="tab-btn" onclick="mostrarCategoria('altura', this)">🏢 Altura</button>
+        <button class="tab-btn activo" onclick="cambiarCapa('temperatura', this)">🌡️ Temp.</button>
+        <button class="tab-btn" onclick="cambiarCapa('humedad', this)">🔥 Humedad</button>
+        <button class="tab-btn" onclick="cambiarCapa('altura', this)">🏢 Altura</button>
       </div>
 
       <div class="categoria-info">
@@ -321,6 +319,9 @@
   </div>
 
   <script>
+    // PEGA AQUÍ EL ENLACE DE TU APLICACIÓN DE GOOGLE EARTH ENGINE (sin parámetros al final)
+    const URL_BASE_APP = "https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano";
+
     const datosLeyenda = {
       temperatura: {
         titulo: "🌡️ Temperatura Superficial Urbana (°C)",
@@ -357,9 +358,13 @@
       }
     };
 
-    function mostrarCategoria(clave, boton) {
+    function cambiarCapa(clave, boton) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activo'));
       if (boton) boton.classList.add('activo');
+
+      // Vincular con el mapa de GEE pasando la capa elegida en el hash (#capa=...)
+      const iframe = document.getElementById('visorGEE');
+      iframe.src = `${URL_BASE_APP}?hideHeader=true#capa=${clave}`;
 
       const data = datosLeyenda[clave];
       document.getElementById('catTitulo').textContent = data.titulo;
@@ -388,7 +393,8 @@
       boton.textContent = body.classList.contains('oculto') ? 'Mostrar' : 'Ocultar';
     }
 
-    mostrarCategoria('temperatura', document.querySelector('.tab-btn'));
+    // Iniciar con Temperatura Superficial
+    cambiarCapa('temperatura', document.querySelector('.tab-btn'));
   </script>
 </body>
 </html>
