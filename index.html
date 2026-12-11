@@ -3,17 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visor Urbano Interactivo — Villarrica</title>
+  <title>Visor Urbano Villarrica</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
-    .contenedor-visor { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+    .contenedor-visor {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
     iframe {
       position: absolute;
-      top: -80px;
+      top: -64px; /* Oculta exactamente la barra superior y el buscador de GEE */
       left: 0;
       width: 100%;
-      height: calc(100% + 80px);
+      height: calc(100% + 64px); /* Compensa la altura para que llegue hasta el borde inferior */
       border: none;
     }
   </style>
