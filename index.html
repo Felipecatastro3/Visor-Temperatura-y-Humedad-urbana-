@@ -5,21 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Villarrica</title>
   <style>
-    body, html {
+    * {
       margin: 0;
       padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+    .contenedor-visor {
+      position: relative;
       width: 100%;
       height: 100%;
       overflow: hidden;
     }
     iframe {
+      position: absolute;
+      top: -64px; /* Oculta exactamente la barra superior y el buscador de GEE */
+      left: 0;
       width: 100%;
-      height: 100%;
+      height: calc(100% + 64px); /* Compensa la altura para que llegue hasta el borde inferior */
       border: none;
     }
   </style>
 </head>
 <body>
-  <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+  <div class="contenedor-visor">
+    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+  </div>
 </body>
 </html>
