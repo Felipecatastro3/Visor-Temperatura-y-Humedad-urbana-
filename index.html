@@ -4,39 +4,52 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Interactivo — Villarrica</title>
-  <!-- Respaldo automático en caso de que JavaScript esté desactivado -->
-  <meta http-equiv="refresh" content="0; url=PEGA_AQUI_EL_ENLACE_DE_TU_APP?hideHeader=true">
   <style>
-    body {
+    * {
       margin: 0;
       padding: 0;
-      height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background-color: #0f172a;
-      color: #f8fafc;
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      text-align: center;
+      box-sizing: border-box;
     }
-    a {
-      color: #38bdf8;
-      text-decoration: none;
-      font-weight: bold;
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+
+    /* Recorta exactamente los 64px de la barra superior (logo GEE + Search places) */
+    .contenedor-visor {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    iframe {
+      position: absolute;
+      top: -64px;
+      left: 0;
+      width: 100%;
+      height: calc(100% + 64px);
+      border: none;
     }
   </style>
-  <script>
-    // Reemplaza PEGA_AQUI_EL_ENLACE_DE_TU_APP por la URL exacta de tu App de GEE
-    var urlDestino = "https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano";
-    window.location.replace(urlDestino);
-  </script>
 </head>
 <body>
-  <div>
-    <p>Cargando el Visor Urbano Interactivo de Villarrica...</p>
-    <p style="font-size: 13px; color: #94a3b8; margin-top: 8px;">
-      Si no se abre automáticamente, <a href="PEGA_AQUI_EL_ENLACE_DE_TU_APP?hideHeader=true">haz clic aquí para entrar al visor</a>.
-    </p>
+  <div class="contenedor-visor">
+    <iframe
+      id="mapaGEE"
+      src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano"
+      allowfullscreen>
+    </iframe>
   </div>
+
+  <script>
+    // Enfoca el mapa automáticamente al cargar para agilizar la interacción
+    window.onload = function() {
+      document.getElementById('mapaGEE').focus();
+    };
+  </script>
 </body>
 </html>
