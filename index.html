@@ -5,51 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Interactivo — Villarrica</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #0f172a;
-    }
-
-    /* Recorta exactamente los 64px de la barra superior (logo GEE + Search places) */
-    .contenedor-visor {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+    .contenedor-visor { position: relative; width: 100%; height: 100%; overflow: hidden; }
     iframe {
       position: absolute;
-      top: -64px;
+      top: -80px;
       left: 0;
       width: 100%;
-      height: calc(100% + 64px);
+      height: calc(100% + 80px);
       border: none;
     }
   </style>
 </head>
 <body>
   <div class="contenedor-visor">
-    <iframe
-      id="mapaGEE"
-      src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano"
-      allowfullscreen>
-    </iframe>
+    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
   </div>
-
-  <script>
-    // Enfoca el mapa automáticamente al cargar para agilizar la interacción
-    window.onload = function() {
-      document.getElementById('mapaGEE').focus();
-    };
-  </script>
 </body>
 </html>
