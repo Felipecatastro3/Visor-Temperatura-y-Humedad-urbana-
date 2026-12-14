@@ -3,38 +3,170 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visor Urbano Villarrica</title>
+  <title>Visor Urbano — Villarrica</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+    .panel {
+      position: absolute; z-index: 1000; background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid #475569; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
     }
-    body, html {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #0f172a;
+    .panel-header {
+      background: #0f172a; color: #f8fafc; padding: 10px 14px; font-weight: bold; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0;
     }
-    .contenedor-visor {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
+    #panel-izq { bottom: 18px; left: 18px; width: 390px; }
+    #panel-der { bottom: 18px; right: 18px; width: 350px; }
+    .panel-body { padding: 12px 14px; }
+    .control-row {
+      background: #f8fafc; border: 1px solid #cbd5e1; padding: 7px 10px; margin-bottom: 8px;
+      border-radius: 4px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: bold;
     }
-    iframe {
-      position: absolute;
-      top: -80px; /* Recorta por completo la barra superior y el logotipo de Google Earth Engine */
-      left: 0;
-      width: 100%;
-      height: calc(100% + 80px);
-      border: none;
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab-btn {
+      flex: 1; padding: 6px; font-size: 12px; font-weight: bold; cursor: pointer;
+      border: 1px solid #cbd5e1; background: #f1f5f9; border-radius: 4px;
     }
+    .tab-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .legend-item {
+      display: flex; align-items: center; gap: 10px; background: #f8fafc;
+      border: 1px solid #cbd5e1; padding: 6px 8px; margin-bottom: 5px; border-radius: 4px;
+    }
+    .swatch { width: 20px; height: 26px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.25); }
+    .legend-title { font-size: 12px; font-weight: bold; color: #0f172a; }
+    .legend-desc { font-size: 10.5px; color: #475569; }
   </style>
 </head>
 <body>
-  <div class="contenedor-visor">
-    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+  <div id="map"></div>
+
+  <!-- PANEL IZQUIERDO: CAPAS Y OPACIDAD -->
+  <div id="panel-izq" class="panel">
+    <div class="panel-header"><span>📊 DIAGNÓSTICO URBANO — VILLARRICA</span></div>
+    <div class="panel-body">
+      <div style="font-size:11px; font-weight:bold; color:#64748b; margin-bottom:6px;">CAPAS VISIBLES Y OPACIDAD (%):</div>
+      <div class="control-row">
+        <label><input type="checkbox" id="chk-temp" checked> 🌡️ Temperatura (°C)</label>
+        <div>
+          <input type="range" id="sld-temp" min="0" max="100" step="5" value="85" style="width:110px; vertical-align:middle;">
+          <span id="pct-temp" style="color:#0369a1; margin-left:4px;">85%</span>
+        </div>
+      </div>
+      <div class="control-row">
+        <label><input type="checkbox" id="chk-hum"> 🌿 Humedad Vegetal</label>
+        <div>
+          <input type="range" id="sld-hum" min="0" max="100" step="5" value="85" style="width:110px; vertical-align:middle;">
+          <span id="pct-hum" style="color:#0369a1; margin-left:4px;">85%</span>
+        </div>
+      </div>
+      <div id="estado-carga" style="background:#f0f9ff; border:1px solid #0284c7; padding:8px 10px; border-radius:4px; font-size:11.5px; color:#0f172a;">
+        ⏳ Cargando capas satelitales...
+      </div>
+    </div>
   </div>
+
+  <!-- PANEL DERECHO: SIMBOLOGÍA -->
+  <div id="panel-der" class="panel">
+    <div class="panel-header"><span>🎨 SIMBOLOGÍA INTERACTIVA</span></div>
+    <div class="panel-body">
+      <div class="tabs">
+        <button class="tab-btn active" id="btn-tab-temp" onclick="mostrarLeyenda('temp')">🌡️ Temperatura (°C)</button>
+        <button class="tab-btn" id="btn-tab-hum" onclick="mostrarLeyenda('hum')">🌿 Humedad Vegetal</button>
+      </div>
+      <div id="contenido-leyenda"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/georaster"></script>
+  <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
+  <script>
+    // Zoom libre activado con scrollWheelZoom: true (sin tecla Ctrl)
+    const map = L.map('map', { scrollWheelZoom: true }).setView([-39.285, -72.227], 14);
+
+    // Imagen satelital de alta resolución (Esri World Imagery + nombres de calles)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Satélite Esri | Datos Sentinel-2 y Landsat'
+    }).addTo(map);
+    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}').addTo(map);
+
+    let capaTemp = null, capaHum = null;
+
+    async function cargarGeoTIFF(url, opacidad, visibleInicial, callback) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('No se encontró ' + url);
+      const arrayBuffer = await response.arrayBuffer();
+      const georaster = await parseGeoraster(arrayBuffer);
+      const layer = new GeoRasterLayer({ georaster: georaster, opacity: opacidad, resolution: 256 });
+      if (visibleInicial) {
+        layer.addTo(map);
+        map.fitBounds(layer.getBounds());
+      }
+      callback(layer);
+    }
+
+    Promise.all([
+      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true, (l) => { capaTemp = l; }),
+      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false, (l) => { capaHum = l; })
+    ]).then(() => {
+      document.getElementById('estado-carga').innerHTML = '<strong>✅ Visor listo:</strong> Usa la rueda del ratón para acercar o alejar sin tecla Ctrl.';
+    }).catch((err) => {
+      document.getElementById('estado-carga').innerHTML = '⚠️ Falta subir <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> a la carpeta principal de GitHub.';
+    });
+
+    // Controles de visibilidad y opacidad en porcentaje
+    document.getElementById('chk-temp').addEventListener('change', (e) => {
+      if (!capaTemp) return;
+      e.target.checked ? capaTemp.addTo(map) : map.removeLayer(capaTemp);
+      if (e.target.checked) mostrarLeyenda('temp');
+    });
+    document.getElementById('sld-temp').addEventListener('input', (e) => {
+      document.getElementById('pct-temp').textContent = e.target.value + '%';
+      if (capaTemp) capaTemp.setOpacity(e.target.value / 100);
+    });
+
+    document.getElementById('chk-hum').addEventListener('change', (e) => {
+      if (!capaHum) return;
+      e.target.checked ? capaHum.addTo(map) : map.removeLayer(capaHum);
+      if (e.target.checked) mostrarLeyenda('hum');
+    });
+    document.getElementById('sld-hum').addEventListener('input', (e) => {
+      document.getElementById('pct-hum').textContent = e.target.value + '%';
+      if (capaHum) capaHum.setOpacity(e.target.value / 100);
+    });
+
+    const leyendas = {
+      temp: [
+        { color: '#1d4ed8', titulo: '< 20 °C — Zona Fresca', desc: 'Arbolado denso y quebradas sombrías' },
+        { color: '#38bdf8', titulo: '20 – 24 °C — Confort Térmico', desc: 'Parques urbanos y áreas verdes activas' },
+        { color: '#fde047', titulo: '24 – 28 °C — Templado', desc: 'Tejido residencial de densidad media' },
+        { color: '#f97316', titulo: '28 – 32 °C — Isla de Calor Moderada', desc: 'Techos metálicos y calles asfaltadas' },
+        { color: '#b91c1c', titulo: '> 32 °C — Foco Crítico de Calor', desc: 'Galpones, comercio y suelo expuesto' }
+      ],
+      hum: [
+        { color: '#78350f', titulo: 'Construcción / Muy Seco (< 0)', desc: 'Techos, pavimentos, edificaciones o suelo sin humedad' },
+        { color: '#b45309', titulo: 'Seco — Baja Retención Hídrica', desc: 'Vegetación abierta expuesta a radiación solar' },
+        { color: '#a3e635', titulo: 'Humedad Moderada — Equilibrio', desc: 'Praderas urbanas y áreas verdes en transición' },
+        { color: '#16a34a', titulo: 'Húmedo — Vigor Hídrico Alto', desc: 'Cobertura vegetal activa con buena retención' },
+        { color: '#064e3b', titulo: 'Muy Húmedo — Saturación Alta', desc: 'Vegetación densa y corredores ribereños' }
+      ]
+    };
+
+    function mostrarLeyenda(tipo) {
+      document.getElementById('btn-tab-temp').classList.toggle('active', tipo === 'temp');
+      document.getElementById('btn-tab-hum').classList.toggle('active', tipo === 'hum');
+      document.getElementById('contenido-leyenda').innerHTML = leyendas[tipo].map(i => `
+        <div class="legend-item">
+          <div class="swatch" style="background:${i.color}"></div>
+          <div>
+            <div class="legend-title">${i.titulo}</div>
+            <div class="legend-desc">${i.desc}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+    mostrarLeyenda('temp');
+  </script>
 </body>
 </html>
