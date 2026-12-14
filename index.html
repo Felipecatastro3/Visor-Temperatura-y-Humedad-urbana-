@@ -17,7 +17,9 @@
     }
   </style>
   <script>
-    window.location.replace("https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano");
+    const urlBase = "PEGA_AQUI_EL_ENLACE_DE_TU_APP";
+    const separador = urlBase.includes("?") ? "&" : "?";
+    window.location.replace(urlBase + separador + "hideHeader=true");
   </script>
 </head>
 <body>
