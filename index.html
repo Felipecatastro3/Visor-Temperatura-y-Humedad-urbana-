@@ -5,24 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Villarrica</title>
   <style>
-    body {
+    * {
       margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background-color: #0f172a;
-      color: #f8fafc;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
+    }
+    .contenedor-visor {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    iframe {
+      position: absolute;
+      top: -64px; /* Recorta exactamente la barra blanca superior de GEE */
+      left: 0;
+      width: 100%;
+      height: calc(100% + 64px);
+      border: none;
     }
   </style>
-  <script>
-    const urlBase = "PEGA_AQUI_EL_ENLACE_DE_TU_APP";
-    const separador = urlBase.includes("?") ? "&" : "?";
-    window.location.replace(urlBase + separador + "hideHeader=true");
-  </script>
 </head>
 <body>
-  <p>Cargando Visor Urbano de Villarrica...</p>
+  <div class="contenedor-visor">
+    <iframe src="PEGA_AQUI_EL_ENLACE_DE_TU_APP" allowfullscreen></iframe>
+  </div>
 </body>
 </html>
