@@ -3,161 +3,803 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visor Urbano — Villarrica</title>
+  <title>Visor Diagnóstico Urbano — Villarrica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+    :root {
+      --bg-glass: rgba(15, 23, 42, 0.86);
+      --bg-card: rgba(30, 41, 59, 0.72);
+      --bg-card-hover: rgba(51, 65, 85, 0.9);
+      --border-glass: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-emerald: #34d399;
+      --shadow-xl: 0 20px 35px -10px rgba(0, 0, 0, 0.6);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body, html, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090d16;
+    }
+
+    /* CABECERA FLOTANTE SUPERIOR */
+    #topbar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 10px 18px;
+      box-shadow: var(--shadow-xl);
+      color: var(--text-main);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+    }
+
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-glass);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(56, 189, 248, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    /* PANELES FLOTANTES INFERIORES */
     .panel {
-      position: absolute; z-index: 1000; background: rgba(255, 255, 255, 0.95);
-      border: 1.5px solid #475569; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      position: absolute;
+      z-index: 1000;
+      background: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      box-shadow: var(--shadow-xl);
+      color: var(--text-main);
+      transition: transform 0.25s ease, opacity 0.25s ease;
     }
+
     .panel-header {
-      background: #0f172a; color: #f8fafc; padding: 10px 14px; font-weight: bold; font-size: 13px;
-      display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #e2e8f0;
     }
-    #panel-izq { bottom: 18px; left: 18px; width: 390px; }
-    #panel-der { bottom: 18px; right: 18px; width: 350px; }
-    .panel-body { padding: 12px 14px; }
-    .control-row {
-      background: #f8fafc; border: 1px solid #cbd5e1; padding: 7px 10px; margin-bottom: 8px;
-      border-radius: 4px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: bold;
+
+    .btn-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid var(--border-glass);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
     }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+
+    .btn-toggle:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+
+    #panel-izq {
+      bottom: 18px;
+      left: 18px;
+      width: 400px;
+      max-width: calc(100vw - 36px);
+    }
+
+    #panel-der {
+      bottom: 18px;
+      right: 18px;
+      width: 375px;
+      max-width: calc(100vw - 36px);
+    }
+
+    .panel-body {
+      padding: 14px 16px;
+    }
+
+    .section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    /* TARJETAS DE CONTROL DE CAPAS */
+    .layer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .layer-card.active-layer {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(30, 41, 59, 0.92);
+    }
+
+    .layer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .switch-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .switch-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .pct-badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      height: 5px;
+      border-radius: 5px;
+      background: #334155;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .quick-op {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-glass);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 5px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .quick-op:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    /* INSPECTOR EN TIEMPO REAL */
+    .inspector-card {
+      background: linear-gradient(145deg, rgba(14, 116, 144, 0.25), rgba(15, 23, 42, 0.8));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-top: 4px;
+    }
+
+    .inspector-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .inspector-coords {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .inspector-readings {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+
+    .reading-pill {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-glass);
+      padding: 6px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* LEYENDA INTERACTIVA */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-glass);
+      margin-bottom: 12px;
+    }
+
     .tab-btn {
-      flex: 1; padding: 6px; font-size: 12px; font-weight: bold; cursor: pointer;
-      border: 1px solid #cbd5e1; background: #f1f5f9; border-radius: 4px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 7px;
+      transition: all 0.2s ease;
     }
-    .tab-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .tab-btn:hover {
+      color: #fff;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card-hover);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .legend-header-info {
+      margin-bottom: 10px;
+    }
+
+    .legend-main-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .legend-sub-title {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .gradient-bar {
+      height: 8px;
+      border-radius: 999px;
+      margin: 8px 0 4px 0;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.4);
+    }
+
+    .gradient-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
     .legend-item {
-      display: flex; align-items: center; gap: 10px; background: #f8fafc;
-      border: 1px solid #cbd5e1; padding: 6px 8px; margin-bottom: 5px; border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      padding: 7px 10px;
+      margin-bottom: 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
     }
-    .swatch { width: 20px; height: 26px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.25); }
-    .legend-title { font-size: 12px; font-weight: bold; color: #0f172a; }
-    .legend-desc { font-size: 10.5px; color: #475569; }
+
+    .legend-item:hover, .legend-item.selected {
+      background: var(--bg-card-hover);
+      border-color: rgba(255, 255, 255, 0.4);
+      transform: translateX(3px);
+    }
+
+    .swatch {
+      width: 18px;
+      height: 28px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    .legend-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .legend-desc {
+      font-size: 10.5px;
+      color: #cbd5e1;
+      margin-top: 1px;
+    }
+
+    /* ESTILO DE POPUP Y CONTROLES LEAFLET */
+    .leaflet-top.leaflet-left {
+      top: 78px;
+      left: 16px;
+    }
+
+    .leaflet-control-zoom a {
+      background: var(--bg-glass) !important;
+      color: #f8fafc !important;
+      border-color: var(--border-glass) !important;
+      backdrop-filter: blur(10px);
+    }
+
+    .leaflet-control-zoom a:hover {
+      background: var(--bg-card-hover) !important;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
+    }
+
+    @media (max-width: 820px) {
+      #panel-der { display: none; }
+      #panel-izq { width: calc(100vw - 32px); left: 16px; bottom: 12px; }
+    }
   </style>
 </head>
 <body>
+  <!-- BARRA SUPERIOR FLOTANTE -->
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-badge">🛰️</div>
+      <div>
+        <div class="brand-title">Diagnóstico Térmico e Hídrico Urbano — Villarrica</div>
+        <div class="brand-sub">Resolución 10 m · Sentinel-2 & Landsat 8/9 · Nov – Dic 2026</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn active" id="btn-base-sat" onclick="cambiarMapaBase('sat')">🛰️ Satélite HD</button>
+      <button class="pill-btn" id="btn-base-dark" onclick="cambiarMapaBase('dark')">🌑 Oscuro</button>
+      <button class="pill-btn" id="btn-base-streets" onclick="cambiarMapaBase('streets')">🗺️ Calles</button>
+      <button class="pill-btn" onclick="centrarArea()">🎯 Centrar Área</button>
+    </div>
+  </header>
+
   <div id="map"></div>
 
-  <!-- PANEL IZQUIERDO: CAPAS Y OPACIDAD -->
-  <div id="panel-izq" class="panel">
-    <div class="panel-header"><span>📊 DIAGNÓSTICO URBANO — VILLARRICA</span></div>
-    <div class="panel-body">
-      <div style="font-size:11px; font-weight:bold; color:#64748b; margin-bottom:6px;">CAPAS VISIBLES Y OPACIDAD (%):</div>
-      <div class="control-row">
-        <label><input type="checkbox" id="chk-temp" checked> 🌡️ Temperatura (°C)</label>
-        <div>
-          <input type="range" id="sld-temp" min="0" max="100" step="5" value="85" style="width:110px; vertical-align:middle;">
-          <span id="pct-temp" style="color:#0369a1; margin-left:4px;">85%</span>
+  <!-- PANEL IZQUIERDO: CAPAS, OPACIDAD E INSPECTOR -->
+  <aside id="panel-izq" class="panel">
+    <div class="panel-header">
+      <span>📊 Control de Capas & Diagnóstico</span>
+      <button class="btn-toggle" onclick="togglePanel('body-izq', this)">Ocultar</button>
+    </div>
+    <div id="body-izq" class="panel-body">
+      <div class="section-label">Capas Temáticas y Transparencia</div>
+
+      <!-- CAPA TEMPERATURA -->
+      <div class="layer-card active-layer" id="card-layer-temp">
+        <div class="layer-top">
+          <label class="switch-label">
+            <input type="checkbox" id="chk-temp" checked>
+            <span>🌡️ Temperatura Superficial (°C)</span>
+          </label>
+          <span class="pct-badge" id="pct-temp">85%</span>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="sld-temp" min="0" max="100" step="5" value="85">
+          <button class="quick-op" onclick="setOpacidad('temp', 0)">0%</button>
+          <button class="quick-op" onclick="setOpacidad('temp', 50)">50%</button>
+          <button class="quick-op" onclick="setOpacidad('temp', 85)">85%</button>
         </div>
       </div>
-      <div class="control-row">
-        <label><input type="checkbox" id="chk-hum"> 🌿 Humedad Vegetal</label>
-        <div>
-          <input type="range" id="sld-hum" min="0" max="100" step="5" value="85" style="width:110px; vertical-align:middle;">
-          <span id="pct-hum" style="color:#0369a1; margin-left:4px;">85%</span>
+
+      <!-- CAPA HUMEDAD -->
+      <div class="layer-card" id="card-layer-hum">
+        <div class="layer-top">
+          <label class="switch-label">
+            <input type="checkbox" id="chk-hum">
+            <span>🌿 Humedad Vegetal y Cobertura</span>
+          </label>
+          <span class="pct-badge" id="pct-hum">85%</span>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="sld-hum" min="0" max="100" step="5" value="85">
+          <button class="quick-op" onclick="setOpacidad('hum', 0)">0%</button>
+          <button class="quick-op" onclick="setOpacidad('hum', 50)">50%</button>
+          <button class="quick-op" onclick="setOpacidad('hum', 85)">85%</button>
         </div>
       </div>
-      <div id="estado-carga" style="background:#f0f9ff; border:1px solid #0284c7; padding:8px 10px; border-radius:4px; font-size:11.5px; color:#0f172a;">
-        ⏳ Cargando capas satelitales...
+
+      <!-- INSPECTOR INTERACTIVO -->
+      <div class="inspector-card">
+        <div class="inspector-title">📍 INSPECTOR INTERACTIVO DEL TERRENO</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Sincronizando capas satelitales...</div>
+        <div class="inspector-readings" id="info-clic">
+          <div class="reading-pill" style="color: #94a3b8; font-weight: 500;">
+            Haz clic sobre cualquier calle, techo o parque para evaluar su condición térmica e hídrica.
+          </div>
+        </div>
       </div>
     </div>
-  </div>
+  </aside>
 
-  <!-- PANEL DERECHO: SIMBOLOGÍA -->
-  <div id="panel-der" class="panel">
-    <div class="panel-header"><span>🎨 SIMBOLOGÍA INTERACTIVA</span></div>
-    <div class="panel-body">
+  <!-- PANEL DERECHO: SIMBOLOGÍA INTERACTIVA -->
+  <aside id="panel-der" class="panel">
+    <div class="panel-header">
+      <span>🎨 Simbología Interactiva</span>
+      <button class="btn-toggle" onclick="togglePanel('body-der', this)">Ocultar</button>
+    </div>
+    <div id="body-der" class="panel-body">
       <div class="tabs">
-        <button class="tab-btn active" id="btn-tab-temp" onclick="mostrarLeyenda('temp')">🌡️ Temperatura (°C)</button>
-        <button class="tab-btn" id="btn-tab-hum" onclick="mostrarLeyenda('hum')">🌿 Humedad Vegetal</button>
+        <button class="tab-btn active" id="btn-tab-temp" onclick="mostrarLeyenda('temp', true)">🌡️ Temperatura (°C)</button>
+        <button class="tab-btn" id="btn-tab-hum" onclick="mostrarLeyenda('hum', true)">🌿 Humedad Vegetal</button>
       </div>
+
+      <div class="legend-header-info">
+        <div class="legend-main-title" id="ley-titulo"></div>
+        <div class="legend-sub-title" id="ley-sub"></div>
+        <div class="gradient-bar" id="ley-gradiente"></div>
+        <div class="gradient-labels">
+          <span id="ley-min"></span>
+          <span id="ley-max"></span>
+        </div>
+      </div>
+
       <div id="contenido-leyenda"></div>
     </div>
-  </div>
+  </aside>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/georaster"></script>
   <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
   <script>
-    // Zoom libre activado con scrollWheelZoom: true (sin tecla Ctrl)
-    const map = L.map('map', { scrollWheelZoom: true }).setView([-39.285, -72.227], 14);
+    // 1. Inicializar mapa con zoom libre directo (sin tecla Ctrl)
+    const map = L.map('map', {
+      scrollWheelZoom: true,
+      zoomControl: true
+    }).setView([-39.285, -72.227], 14);
 
-    // Imagen satelital de alta resolución (Esri World Imagery + nombres de calles)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Satélite Esri | Datos Sentinel-2 y Landsat'
-    }).addTo(map);
-    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}').addTo(map);
+    // 2. Mapas base intercambiables
+    const baseLayers = {
+      sat: L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Satélite Esri | Datos Sentinel-2 y Landsat',
+          maxZoom: 19
+        }),
+        L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19
+        })
+      ]),
+      dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }),
+      streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19
+      })
+    };
 
+    let mapaBaseActual = baseLayers.sat.addTo(map);
+
+    function cambiarMapaBase(tipo) {
+      map.removeLayer(mapaBaseActual);
+      mapaBaseActual = baseLayers[tipo].addTo(map);
+      document.getElementById('btn-base-sat').classList.toggle('active', tipo === 'sat');
+      document.getElementById('btn-base-dark').classList.toggle('active', tipo === 'dark');
+      document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
+    }
+
+    // 3. Cargar GeoTIFF desde el repositorio con lago transparente
     let capaTemp = null, capaHum = null;
+    let rasterTemp = null, rasterHum = null;
+    let boundsEstudio = null;
 
-    async function cargarGeoTIFF(url, opacidad, visibleInicial, callback) {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('No se encontró ' + url);
+    async function cargarGeoTIFF(url, opacidad, visibleInicial) {
+      const response = await fetch(url + '?t=' + Date.now());
+      if (!response.ok) throw new Error('Archivo no encontrado: ' + url);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
-      const layer = new GeoRasterLayer({ georaster: georaster, opacity: opacidad, resolution: 256 });
+      const layer = new GeoRasterLayer({
+        georaster: georaster,
+        opacity: opacidad,
+        resolution: 256,
+        pixelValuesToColorFn: (values) => {
+          const [r, g, b] = values;
+          // Oculta el lago y zonas sin datos (píxeles negros RGB 0,0,0)
+          if (r === 0 && g === 0 && b === 0) return null;
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+      });
       if (visibleInicial) {
         layer.addTo(map);
-        map.fitBounds(layer.getBounds());
+        boundsEstudio = layer.getBounds();
+        map.fitBounds(boundsEstudio, { padding: [40, 40] });
       }
-      callback(layer);
+      return { layer, georaster };
+    }
+
+    function centrarArea() {
+      if (boundsEstudio) {
+        map.fitBounds(boundsEstudio, { padding: [40, 40] });
+      } else {
+        map.setView([-39.285, -72.227], 14);
+      }
     }
 
     Promise.all([
-      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true, (l) => { capaTemp = l; }),
-      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false, (l) => { capaHum = l; })
-    ]).then(() => {
-      document.getElementById('estado-carga').innerHTML = '<strong>✅ Visor listo:</strong> Usa la rueda del ratón para acercar o alejar sin tecla Ctrl.';
-    }).catch((err) => {
-      document.getElementById('estado-carga').innerHTML = '⚠️ Falta subir <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> a la carpeta principal de GitHub.';
+      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true),
+      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false)
+    ]).then(([resTemp, resHum]) => {
+      capaTemp = resTemp.layer;
+      rasterTemp = resTemp.georaster;
+      capaHum = resHum.layer;
+      rasterHum = resHum.georaster;
+      document.getElementById('estado-carga').textContent = '✅ Capas activas · Haz clic en el mapa para inspeccionar';
+    }).catch(() => {
+      document.getElementById('estado-carga').innerHTML = '⚠️ Verifica que <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> estén en la raíz de GitHub.';
     });
 
-    // Controles de visibilidad y opacidad en porcentaje
+    // 4. Controles de capas y opacidad
+    function actualizarEstadoTarjetaCapa() {
+      document.getElementById('card-layer-temp').classList.toggle('active-layer', document.getElementById('chk-temp').checked);
+      document.getElementById('card-layer-hum').classList.toggle('active-layer', document.getElementById('chk-hum').checked);
+    }
+
     document.getElementById('chk-temp').addEventListener('change', (e) => {
-      if (!capaTemp) return;
-      e.target.checked ? capaTemp.addTo(map) : map.removeLayer(capaTemp);
-      if (e.target.checked) mostrarLeyenda('temp');
+      if (capaTemp) e.target.checked ? capaTemp.addTo(map) : map.removeLayer(capaTemp);
+      actualizarEstadoTarjetaCapa();
+      if (e.target.checked) mostrarLeyenda('temp', false);
     });
+
     document.getElementById('sld-temp').addEventListener('input', (e) => {
-      document.getElementById('pct-temp').textContent = e.target.value + '%';
-      if (capaTemp) capaTemp.setOpacity(e.target.value / 100);
+      setOpacidad('temp', e.target.value);
     });
 
     document.getElementById('chk-hum').addEventListener('change', (e) => {
-      if (!capaHum) return;
-      e.target.checked ? capaHum.addTo(map) : map.removeLayer(capaHum);
-      if (e.target.checked) mostrarLeyenda('hum');
-    });
-    document.getElementById('sld-hum').addEventListener('input', (e) => {
-      document.getElementById('pct-hum').textContent = e.target.value + '%';
-      if (capaHum) capaHum.setOpacity(e.target.value / 100);
+      if (capaHum) e.target.checked ? capaHum.addTo(map) : map.removeLayer(capaHum);
+      actualizarEstadoTarjetaCapa();
+      if (e.target.checked) mostrarLeyenda('hum', false);
     });
 
-    const leyendas = {
-      temp: [
-        { color: '#1d4ed8', titulo: '< 20 °C — Zona Fresca', desc: 'Arbolado denso y quebradas sombrías' },
-        { color: '#38bdf8', titulo: '20 – 24 °C — Confort Térmico', desc: 'Parques urbanos y áreas verdes activas' },
-        { color: '#fde047', titulo: '24 – 28 °C — Templado', desc: 'Tejido residencial de densidad media' },
-        { color: '#f97316', titulo: '28 – 32 °C — Isla de Calor Moderada', desc: 'Techos metálicos y calles asfaltadas' },
-        { color: '#b91c1c', titulo: '> 32 °C — Foco Crítico de Calor', desc: 'Galpones, comercio y suelo expuesto' }
-      ],
-      hum: [
-        { color: '#78350f', titulo: 'Construcción / Muy Seco (< 0)', desc: 'Techos, pavimentos, edificaciones o suelo sin humedad' },
-        { color: '#b45309', titulo: 'Seco — Baja Retención Hídrica', desc: 'Vegetación abierta expuesta a radiación solar' },
-        { color: '#a3e635', titulo: 'Humedad Moderada — Equilibrio', desc: 'Praderas urbanas y áreas verdes en transición' },
-        { color: '#16a34a', titulo: 'Húmedo — Vigor Hídrico Alto', desc: 'Cobertura vegetal activa con buena retención' },
-        { color: '#064e3b', titulo: 'Muy Húmedo — Saturación Alta', desc: 'Vegetación densa y corredores ribereños' }
-      ]
+    document.getElementById('sld-hum').addEventListener('input', (e) => {
+      setOpacidad('hum', e.target.value);
+    });
+
+    function setOpacidad(tipo, valor) {
+      const val = Number(valor);
+      if (tipo === 'temp') {
+        document.getElementById('sld-temp').value = val;
+        document.getElementById('pct-temp').textContent = val + '%';
+        if (capaTemp) capaTemp.setOpacity(val / 100);
+      } else {
+        document.getElementById('sld-hum').value = val;
+        document.getElementById('pct-hum').textContent = val + '%';
+        if (capaHum) capaHum.setOpacity(val / 100);
+      }
+    }
+
+    // 5. Inspector interactivo con popup en el mapa y resumen en tarjeta
+    function clasificarPixel(georaster, lat, lng, tipo) {
+      if (!georaster) return { label: 'Sin datos cargados', color: '#64748b' };
+      const { xmin, ymax, pixelWidth, pixelHeight, numberOfColumns, numberOfRows, values } = georaster;
+      const col = Math.floor((lng - xmin) / pixelWidth);
+      const row = Math.floor((ymax - lat) / pixelHeight);
+      if (col < 0 || col >= numberOfColumns || row < 0 || row >= numberOfRows) {
+        return { label: 'Fuera del polígono de estudio', color: '#64748b' };
+      }
+
+      const r = values[0][row][col];
+      const g = values[1] ? values[1][row][col] : 0;
+      const b = values[2] ? values[2][row][col] : 0;
+      if (r === 0 && g === 0 && b === 0) {
+        return { label: 'Cuerpo de agua / Sin cobertura', color: '#38bdf8' };
+      }
+
+      const paleta = tipo === 'temp'
+        ? [
+            { rgb: [29, 78, 216], label: '< 20 °C · Zona Fresca', color: '#38bdf8' },
+            { rgb: [56, 189, 248], label: '20 – 24 °C · Confort Térmico', color: '#7dd3fc' },
+            { rgb: [253, 224, 71], label: '24 – 28 °C · Templado', color: '#fde047' },
+            { rgb: [249, 115, 22], label: '28 – 32 °C · Isla de Calor Moderada', color: '#fb923c' },
+            { rgb: [185, 28, 28], label: '> 32 °C · Foco Crítico de Calor', color: '#f87171' }
+          ]
+        : [
+            { rgb: [120, 53, 15], label: 'Construcción / Muy Seco (< 0)', color: '#d97706' },
+            { rgb: [180, 83, 9], label: 'Seco · Baja Retención Hídrica', color: '#f59e0b' },
+            { rgb: [163, 230, 53], label: 'Humedad Moderada · Equilibrio', color: '#a3e635' },
+            { rgb: [22, 163, 74], label: 'Húmedo · Vigor Hídrico Alto', color: '#4ade80' },
+            { rgb: [6, 78, 59], label: 'Muy Húmedo · Saturación Alta', color: '#34d399' }
+          ];
+
+      let mejor = paleta[0];
+      let minDist = Infinity;
+      for (const item of paleta) {
+        const d = Math.hypot(r - item.rgb[0], g - item.rgb[1], b - item.rgb[2]);
+        if (d < minDist) { minDist = d; mejor = item; }
+      }
+      return mejor;
+    }
+
+    let marcador = null;
+    map.on('click', (e) => {
+      const { lat, lng } = e.latlng;
+      const catTemp = clasificarPixel(rasterTemp, lat, lng, 'temp');
+      const catHum  = clasificarPixel(rasterHum, lat, lng, 'hum');
+
+      if (marcador) map.removeLayer(marcador);
+      marcador = L.circleMarker([lat, lng], {
+        radius: 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#0284c7',
+        fillOpacity: 1
+      }).addTo(map);
+
+      marcador.bindPopup(`
+        <div style="font-size:12px; line-height:1.5; min-width:210px;">
+          <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">📍 Punto Inspeccionado</div>
+          <div style="color:#94a3b8; font-size:11px; margin-bottom:6px;">Lat ${lat.toFixed(5)}, Lon ${lng.toFixed(5)}</div>
+          <div>🌡️ <strong style="color:${catTemp.color}">${catTemp.label}</strong></div>
+          <div>🌿 <strong style="color:${catHum.color}">${catHum.label}</strong></div>
+        </div>
+      `).openPopup();
+
+      document.getElementById('estado-carga').textContent = `📍 Lat ${lat.toFixed(5)} · Lon ${lng.toFixed(5)}`;
+      document.getElementById('info-clic').innerHTML = `
+        <div class="reading-pill">🌡️ <span style="color:${catTemp.color}">${catTemp.label}</span></div>
+        <div class="reading-pill">🌿 <span style="color:${catHum.color}">${catHum.label}</span></div>
+      `;
+    });
+
+    // 6. Simbología interactiva enriquecida
+    const diccionarioLeyendas = {
+      temp: {
+        titulo: 'Temperatura Superficial Urbana (°C)',
+        sub: 'Distribución térmica estimada (10 m · Nov – Dic 2026)',
+        gradiente: 'linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047, #f97316, #b91c1c)',
+        min: '❄️ < 20 °C (Fresco)',
+        max: '🔥 > 32 °C (Calor crítico)',
+        items: [
+          { color: '#1d4ed8', titulo: '< 20 °C — Zona Fresca', desc: 'Arbolado denso, parques sombríos y quebradas húmedas' },
+          { color: '#38bdf8', titulo: '20 – 24 °C — Confort Térmico', desc: 'Áreas verdes activas y bordes vegetados' },
+          { color: '#fde047', titulo: '24 – 28 °C — Templado', desc: 'Tejido residencial de densidad media con patios' },
+          { color: '#f97316', titulo: '28 – 32 °C — Isla de Calor Moderada', desc: 'Techumbres metálicas y calles pavimentadas' },
+          { color: '#b91c1c', titulo: '> 32 °C — Foco Crítico de Calor', desc: 'Galpones, comercio denso y suelo desnudo' }
+        ]
+      },
+      hum: {
+        titulo: 'Humedad Vegetal y Cobertura Urbana',
+        sub: 'Disponibilidad hídrica del dosel y superficies (10 m)',
+        gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
+        min: '🟤 Construcción / Muy seco',
+        max: '🟢 Saturación hídrica alta',
+        items: [
+          { color: '#78350f', titulo: 'Construcción / Muy Seco (< 0)', desc: 'Techos, pavimentos, edificaciones o suelo sin humedad' },
+          { color: '#b45309', titulo: 'Seco — Baja Retención Hídrica', desc: 'Vegetación abierta o pastizal expuesto al sol' },
+          { color: '#a3e635', titulo: 'Humedad Moderada — Equilibrio', desc: 'Praderas urbanas y áreas verdes en transición' },
+          { color: '#16a34a', titulo: 'Húmedo — Vigor Hídrico Alto', desc: 'Cobertura vegetal activa con buena retención' },
+          { color: '#064e3b', titulo: 'Muy Húmedo — Saturación Alta', desc: 'Vegetación ribereña densa y bosque nativo' }
+        ]
+      }
     };
 
-    function mostrarLeyenda(tipo) {
+    function mostrarLeyenda(tipo, activarCapa) {
+      const data = diccionarioLeyendas[tipo];
       document.getElementById('btn-tab-temp').classList.toggle('active', tipo === 'temp');
       document.getElementById('btn-tab-hum').classList.toggle('active', tipo === 'hum');
-      document.getElementById('contenido-leyenda').innerHTML = leyendas[tipo].map(i => `
-        <div class="legend-item">
+
+      document.getElementById('ley-titulo').textContent = data.titulo;
+      document.getElementById('ley-sub').textContent = data.sub;
+      document.getElementById('ley-gradiente').style.background = data.gradiente;
+      document.getElementById('ley-min').textContent = data.min;
+      document.getElementById('ley-max').textContent = data.max;
+
+      document.getElementById('contenido-leyenda').innerHTML = data.items.map((i) => `
+        <div class="legend-item" onclick="seleccionarRangoLeyenda(this)">
           <div class="swatch" style="background:${i.color}"></div>
           <div>
             <div class="legend-title">${i.titulo}</div>
@@ -165,8 +807,33 @@
           </div>
         </div>
       `).join('');
+
+      if (activarCapa) {
+        if (tipo === 'temp' && capaTemp && !document.getElementById('chk-temp').checked) {
+          document.getElementById('chk-temp').checked = true;
+          capaTemp.addTo(map);
+          actualizarEstadoTarjetaCapa();
+        } else if (tipo === 'hum' && capaHum && !document.getElementById('chk-hum').checked) {
+          document.getElementById('chk-hum').checked = true;
+          capaHum.addTo(map);
+          actualizarEstadoTarjetaCapa();
+        }
+      }
     }
-    mostrarLeyenda('temp');
+
+    function seleccionarRangoLeyenda(el) {
+      document.querySelectorAll('.legend-item').forEach(item => item.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    function togglePanel(id, btn) {
+      const el = document.getElementById(id);
+      const oculto = el.style.display === 'none';
+      el.style.display = oculto ? 'block' : 'none';
+      btn.textContent = oculto ? 'Ocultar' : 'Mostrar';
+    }
+
+    mostrarLeyenda('temp', false);
   </script>
 </body>
 </html>
