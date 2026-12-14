@@ -35,7 +35,6 @@
       cursor: crosshair;
     }
 
-    /* Permite que los clics lleguen siempre al mapa por encima de los canvas GeoTIFF */
     .leaflet-overlay-pane canvas {
       pointer-events: none;
     }
@@ -187,13 +186,32 @@
       padding: 14px 16px;
     }
 
+    .header-row-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
     .section-label {
       font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--text-muted);
-      margin-bottom: 8px;
+    }
+
+    .mix-toggle {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      background: rgba(255,255,255,0.06);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-glass);
     }
 
     /* TARJETAS DE CONTROL DE CAPAS */
@@ -207,8 +225,8 @@
     }
 
     .layer-card.active-layer {
-      border-color: rgba(56, 189, 248, 0.45);
-      background: rgba(30, 41, 59, 0.92);
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(30, 41, 59, 0.94);
     }
 
     .layer-top {
@@ -473,7 +491,12 @@
       <button class="btn-toggle" onclick="togglePanel('body-izq', this)">Ocultar</button>
     </div>
     <div id="body-izq" class="panel-body">
-      <div class="section-label">Capas Temáticas y Transparencia</div>
+      <div class="header-row-controls">
+        <span class="section-label">Capas Temáticas</span>
+        <label class="mix-toggle" title="Permite ver ambas capas al mismo tiempo">
+          <input type="checkbox" id="chk-superponer"> Superponer ambas
+        </label>
+      </div>
 
       <!-- CAPA TEMPERATURA -->
       <div class="layer-card active-layer" id="card-layer-temp">
@@ -530,8 +553,8 @@
     </div>
     <div id="body-der" class="panel-body">
       <div class="tabs">
-        <button class="tab-btn active" id="btn-tab-temp" onclick="mostrarLeyenda('temp', true)">🌡️ Temperatura (°C)</button>
-        <button class="tab-btn" id="btn-tab-hum" onclick="mostrarLeyenda('hum', true)">🌿 Humedad Vegetal</button>
+        <button class="tab-btn active" id="btn-tab-temp" onclick="seleccionarCapaExclusiva('temp')">🌡️ Temperatura (°C)</button>
+        <button class="tab-btn" id="btn-tab-hum" onclick="seleccionarCapaExclusiva('hum')">🌿 Humedad Vegetal</button>
       </div>
 
       <div class="legend-header-info">
@@ -557,6 +580,12 @@
       scrollWheelZoom: true,
       zoomControl: true
     }).setView([-39.285, -72.227], 14);
+
+    // Crear paneles separados para evitar que los canvas de las capas se mezclen
+    map.createPane('paneTemp');
+    map.getPane('paneTemp').style.zIndex = 410;
+    map.createPane('paneHum');
+    map.getPane('paneHum').style.zIndex = 420;
 
     // 2. Mapas base intercambiables
     const baseLayers = {
@@ -589,12 +618,12 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    // 3. Cargar GeoTIFF con lago transparente
+    // 3. Cargar GeoTIFF con resolución nítida y lago transparente
     let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
     let boundsEstudio = null;
 
-    async function cargarGeoTIFF(url, opacidad, visibleInicial) {
+    async function cargarGeoTIFF(url, opacidad, visibleInicial, paneName) {
       const response = await fetch(url + '?t=' + Date.now());
       if (!response.ok) throw new Error('Archivo no encontrado: ' + url);
       const arrayBuffer = await response.arrayBuffer();
@@ -602,7 +631,8 @@
       const layer = new GeoRasterLayer({
         georaster: georaster,
         opacity: opacidad,
-        resolution: 256,
+        resolution: 512,
+        pane: paneName,
         pixelValuesToColorFn: (values) => {
           const [r, g, b] = values;
           if (r === 0 && g === 0 && b === 0) return null;
@@ -626,8 +656,8 @@
     }
 
     Promise.all([
-      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true),
-      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false)
+      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true, 'paneTemp'),
+      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false, 'paneHum')
     ]).then(([resTemp, resHum]) => {
       capaTemp = resTemp.layer;
       rasterTemp = resTemp.georaster;
@@ -638,31 +668,57 @@
       document.getElementById('estado-carga').innerHTML = '⚠️ Verifica que <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> estén en la raíz de GitHub.';
     });
 
-    // 4. Controles de capas y opacidad
-    function actualizarEstadoTarjetaCapa() {
-      document.getElementById('card-layer-temp').classList.toggle('active-layer', document.getElementById('chk-temp').checked);
-      document.getElementById('card-layer-hum').classList.toggle('active-layer', document.getElementById('chk-hum').checked);
+    // 4. Sincronización limpia de capas (evita que se peguen o mezclen)
+    function sincronizarCapas() {
+      const verTemp = document.getElementById('chk-temp').checked;
+      const verHum  = document.getElementById('chk-hum').checked;
+
+      if (capaTemp) {
+        if (verTemp && !map.hasLayer(capaTemp)) capaTemp.addTo(map);
+        if (!verTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
+      }
+      if (capaHum) {
+        if (verHum && !map.hasLayer(capaHum)) capaHum.addTo(map);
+        if (!verHum && map.hasLayer(capaHum)) map.removeLayer(capaHum);
+      }
+
+      document.getElementById('card-layer-temp').classList.toggle('active-layer', verTemp);
+      document.getElementById('card-layer-hum').classList.toggle('active-layer', verHum);
+    }
+
+    function seleccionarCapaExclusiva(tipo) {
+      const permitirSuperponer = document.getElementById('chk-superponer').checked;
+      if (!permitirSuperponer) {
+        document.getElementById('chk-temp').checked = (tipo === 'temp');
+        document.getElementById('chk-hum').checked  = (tipo === 'hum');
+      } else {
+        if (tipo === 'temp') document.getElementById('chk-temp').checked = true;
+        if (tipo === 'hum')  document.getElementById('chk-hum').checked = true;
+      }
+      sincronizarCapas();
+      mostrarLeyenda(tipo);
     }
 
     document.getElementById('chk-temp').addEventListener('change', (e) => {
-      if (capaTemp) e.target.checked ? capaTemp.addTo(map) : map.removeLayer(capaTemp);
-      actualizarEstadoTarjetaCapa();
-      if (e.target.checked) mostrarLeyenda('temp', false);
-    });
-
-    document.getElementById('sld-temp').addEventListener('input', (e) => {
-      setOpacidad('temp', e.target.value);
+      const permitirSuperponer = document.getElementById('chk-superponer').checked;
+      if (e.target.checked) {
+        if (!permitirSuperponer) document.getElementById('chk-hum').checked = false;
+        mostrarLeyenda('temp');
+      }
+      sincronizarCapas();
     });
 
     document.getElementById('chk-hum').addEventListener('change', (e) => {
-      if (capaHum) e.target.checked ? capaHum.addTo(map) : map.removeLayer(capaHum);
-      actualizarEstadoTarjetaCapa();
-      if (e.target.checked) mostrarLeyenda('hum', false);
+      const permitirSuperponer = document.getElementById('chk-superponer').checked;
+      if (e.target.checked) {
+        if (!permitirSuperponer) document.getElementById('chk-temp').checked = false;
+        mostrarLeyenda('hum');
+      }
+      sincronizarCapas();
     });
 
-    document.getElementById('sld-hum').addEventListener('input', (e) => {
-      setOpacidad('hum', e.target.value);
-    });
+    document.getElementById('sld-temp').addEventListener('input', (e) => setOpacidad('temp', e.target.value));
+    document.getElementById('sld-hum').addEventListener('input', (e) => setOpacidad('hum', e.target.value));
 
     function setOpacidad(tipo, valor) {
       const val = Number(valor);
@@ -677,7 +733,7 @@
       }
     }
 
-    // 5. Interpolador continuo RGB -> Valor Numérico Exacto (°C e Índice Hídrico)
+    // 5. Inspector interactivo con interpolación continua RGB -> Valores exactos
     function estimarValorContinuo(r, g, b, stops, minVal, maxVal) {
       let mejorT = 0;
       let minDist = Infinity;
@@ -725,11 +781,11 @@
 
       if (tipo === 'temp') {
         const stopsTemp = [
-          [29, 78, 216],   // #1d4ed8 (18°C)
-          [56, 189, 248],  // #38bdf8 (22.25°C)
-          [253, 224, 71],  // #fde047 (26.5°C)
-          [249, 115, 22],  // #f97316 (30.75°C)
-          [185, 28, 28]    // #b91c1c (35°C)
+          [29, 78, 216],
+          [56, 189, 248],
+          [253, 224, 71],
+          [249, 115, 22],
+          [185, 28, 28]
         ];
         const tempC = estimarValorContinuo(r, g, b, stopsTemp, 18.0, 35.0);
         if (tempC < 20) return { texto: `${tempC.toFixed(1)} °C · Zona Fresca`, sub: 'Arbolado denso o sombra ribereña', color: '#38bdf8' };
@@ -739,11 +795,11 @@
         return { texto: `${tempC.toFixed(1)} °C · Foco Crítico de Calor`, sub: 'Alta radiación superficial · Prioridad arbolado', color: '#f87171' };
       } else {
         const stopsHum = [
-          [120, 53, 15],   // #78350f (-0.20)
-          [180, 83, 9],    // #b45309 (-0.025)
-          [163, 230, 53],  // #a3e635 (0.15)
-          [22, 163, 74],   // #16a34a (0.325)
-          [6, 78, 59]      // #064e3b (0.50)
+          [120, 53, 15],
+          [180, 83, 9],
+          [163, 230, 53],
+          [22, 163, 74],
+          [6, 78, 59]
         ];
         const ndmi = estimarValorContinuo(r, g, b, stopsHum, -0.20, 0.50);
         if (ndmi < 0) return { texto: `Construcción / Muy Seco (NDMI ${ndmi.toFixed(2)})`, sub: 'Techo, pavimento o superficie impermeable', color: '#f59e0b' };
@@ -829,7 +885,7 @@
       }
     };
 
-    function mostrarLeyenda(tipo, activarCapa) {
+    function mostrarLeyenda(tipo) {
       const data = diccionarioLeyendas[tipo];
       document.getElementById('btn-tab-temp').classList.toggle('active', tipo === 'temp');
       document.getElementById('btn-tab-hum').classList.toggle('active', tipo === 'hum');
@@ -849,18 +905,6 @@
           </div>
         </div>
       `).join('');
-
-      if (activarCapa) {
-        if (tipo === 'temp' && capaTemp && !document.getElementById('chk-temp').checked) {
-          document.getElementById('chk-temp').checked = true;
-          capaTemp.addTo(map);
-          actualizarEstadoTarjetaCapa();
-        } else if (tipo === 'hum' && capaHum && !document.getElementById('chk-hum').checked) {
-          document.getElementById('chk-hum').checked = true;
-          capaHum.addTo(map);
-          actualizarEstadoTarjetaCapa();
-        }
-      }
     }
 
     function seleccionarRangoLeyenda(el) {
@@ -875,7 +919,7 @@
       btn.textContent = oculto ? 'Ocultar' : 'Mostrar';
     }
 
-    mostrarLeyenda('temp', false);
+    mostrarLeyenda('temp');
   </script>
 </body>
 </html>
