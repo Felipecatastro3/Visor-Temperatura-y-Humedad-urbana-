@@ -5,62 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Villarrica</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background-color: #0f172a; }
-    .contenedor-visor { position: relative; width: 100%; height: 100%; overflow: hidden; }
-    iframe {
-      position: absolute;
-      top: -80px; /* Oculta la barra superior de GEE */
-      left: 0;
-      width: 100%;
-      height: calc(100% + 80px);
-      border: none;
-    }
-    .btn-zoom {
-      position: fixed;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.94);
+    body {
+      margin: 0;
+      background-color: #0f172a;
       color: #f8fafc;
-      padding: 9px 20px;
-      border-radius: 999px;
-      border: 1.5px solid #38bdf8;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 12.5px;
-      font-weight: bold;
-      cursor: pointer;
-      z-index: 9999;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.45);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
     }
   </style>
+  <script>
+    window.location.replace("https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano");
+  </script>
 </head>
 <body>
-  <button class="btn-zoom" id="btnZoom" onclick="activarZoomLibre()">
-    🖱️ Activar zoom libre con rueda del ratón
-  </button>
-
-  <div class="contenedor-visor" id="visorBox">
-    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
-  </div>
-
-  <script>
-    function activarZoomLibre() {
-      const elem = document.getElementById("visorBox");
-      if (elem.requestFullscreen) {
-        elem.requestFullscreen();
-      } else if (elem.webkitRequestFullscreen) {
-        elem.webkitRequestFullscreen();
-      }
-      document.getElementById("btnZoom").style.display = "none";
-    }
-
-    // Si el usuario sale de pantalla completa con ESC, vuelve a mostrar el botón
-    document.addEventListener("fullscreenchange", () => {
-      if (!document.fullscreenElement) {
-        document.getElementById("btnZoom").style.display = "block";
-      }
-    });
-  </script>
+  <p>Cargando Visor Urbano de Villarrica...</p>
 </body>
 </html>
