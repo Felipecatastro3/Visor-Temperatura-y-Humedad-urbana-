@@ -23,6 +23,8 @@
     * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #132a46; cursor: crosshair; }
 
+    .leaflet-overlay-pane canvas { pointer-events: none; }
+
     #topbar {
       position: absolute; top: 16px; left: 16px; right: 16px; z-index: 1000;
       display: flex; justify-content: space-between; align-items: center;
@@ -191,7 +193,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Leyendo archivos GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Cargando capas GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #94a3b8; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -223,6 +225,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/georaster"></script>
+  <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
   <script>
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
 
@@ -245,53 +248,27 @@
     let rasterTemp = null, rasterHum = null;
     let boundsEstudio = null;
 
-    async function cargarCapaIndependiente(url, opacidadInicial, visibleInicial) {
+    async function cargarGeoRaster(url, opacidadInicial, visibleInicial) {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
 
-      const { numberOfColumns: width, numberOfRows: height, values, xmin, xmax, ymin, ymax } = georaster;
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(width, height);
-      const data = imgData.data;
-
-      const bandR = values[0];
-      const bandG = values[1] || values[0];
-      const bandB = values[2] || values[0];
-
-      for (let row = 0; row < height; row++) {
-        for (let col = 0; col < width; col++) {
-          const r = bandR[row][col];
-          const g = bandG[row][col];
-          const b = bandB[row][col];
-          const idx = (row * width + col) * 4;
-
-          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
-            data[idx + 3] = 0;
-          } else {
-            data[idx] = r;
-            data[idx + 1] = g;
-            data[idx + 2] = b;
-            data[idx + 3] = 255;
-          }
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
-
-      const dataUrl = canvas.toDataURL('image/png');
-      const bounds = [[ymin, xmin], [ymax, xmax]];
-      const layer = L.imageOverlay(dataUrl, bounds, {
+      // Se añade una sola vez al mapa; si inicia oculta se deja en opacity: 0 para no congelar al alternar
+      const layer = new GeoRasterLayer({
+        georaster: georaster,
         opacity: visibleInicial ? opacidadInicial : 0,
-        interactive: false
+        resolution: 256,
+        pixelValuesToColorFn: (values) => {
+          const [r, g, b] = values;
+          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
+          return `rgb(${r}, ${g}, ${b})`;
+        }
       }).addTo(map);
 
       if (visibleInicial) {
-        boundsEstudio = bounds;
-        map.fitBounds(bounds, { padding: [40, 40] });
+        boundsEstudio = layer.getBounds();
+        map.fitBounds(boundsEstudio, { padding: [40, 40] });
       }
       return { layer, georaster };
     }
@@ -299,22 +276,22 @@
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        const resT = await cargarCapaIndependiente('Villarrica_Temperatura.tif', 0.85, true);
+        const resT = await cargarGeoRaster('Villarrica_Temperatura.tif', 0.85, true);
         capaTemp = resT.layer;
         rasterTemp = resT.georaster;
         estado.textContent = '⏳ Temperatura lista · Cargando Humedad...';
       } catch (e) {
-        estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
+        estado.innerHTML = `⚠️ Error al cargar Temperatura: ${e.message}`;
         return;
       }
 
       try {
-        const resH = await cargarCapaIndependiente('Villarrica_Humedad.tif', 0.85, false);
+        const resH = await cargarGeoRaster('Villarrica_Humedad.tif', 0.85, false);
         capaHum = resH.layer;
         rasterHum = resH.georaster;
-        estado.textContent = '✅ Ambas capas activas · Haz clic en el mapa';
+        estado.textContent = '✅ Capas listas · Haz clic sobre cualquier punto del mapa';
       } catch (e) {
-        estado.innerHTML = `⚠️ Temperatura OK, pero falló Humedad: ${e.message}`;
+        estado.innerHTML = `⚠️ Temperatura cargada, error en Humedad: ${e.message}`;
       }
     }
     iniciarCapas();
