@@ -35,10 +35,6 @@
       cursor: crosshair;
     }
 
-    .leaflet-overlay-pane canvas {
-      pointer-events: none;
-    }
-
     /* CABECERA FLOTANTE SUPERIOR */
     #topbar {
       position: absolute;
@@ -535,7 +531,7 @@
       <!-- INSPECTOR INTERACTIVO -->
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Cargando capas satelitales...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Procesando capas satelitales...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #94a3b8; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -573,19 +569,12 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/georaster"></script>
-  <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
   <script>
     // 1. Inicializar mapa con zoom libre directo (sin tecla Ctrl)
     const map = L.map('map', {
       scrollWheelZoom: true,
       zoomControl: true
     }).setView([-39.285, -72.227], 14);
-
-    // Crear paneles separados para evitar que los canvas de las capas se mezclen
-    map.createPane('paneTemp');
-    map.getPane('paneTemp').style.zIndex = 410;
-    map.createPane('paneHum');
-    map.getPane('paneHum').style.zIndex = 420;
 
     // 2. Mapas base intercambiables
     const baseLayers = {
@@ -618,32 +607,63 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    // 3. Cargar GeoTIFF con resolución nítida y lago transparente
+    // 3. Convertir GeoTIFF a ImageOverlay nativo (cero congelamiento y transparencia limpia del lago)
     let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
     let boundsEstudio = null;
 
-    async function cargarGeoTIFF(url, opacidad, visibleInicial, paneName) {
+    async function crearCapaNativaDesdeTiff(url, opacidad, visibleInicial) {
       const response = await fetch(url + '?t=' + Date.now());
       if (!response.ok) throw new Error('Archivo no encontrado: ' + url);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
-      const layer = new GeoRasterLayer({
-        georaster: georaster,
-        opacity: opacidad,
-        resolution: 512,
-        pane: paneName,
-        pixelValuesToColorFn: (values) => {
-          const [r, g, b] = values;
-          if (r === 0 && g === 0 && b === 0) return null;
-          return `rgb(${r}, ${g}, ${b})`;
+
+      const { numberOfColumns: width, numberOfRows: height, values, xmin, xmax, ymin, ymax } = georaster;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(width, height);
+      const data = imgData.data;
+
+      const bandR = values[0];
+      const bandG = values[1] || values[0];
+      const bandB = values[2] || values[0];
+
+      for (let row = 0; row < height; row++) {
+        for (let col = 0; col < width; col++) {
+          const r = bandR[row][col];
+          const g = bandG[row][col];
+          const b = bandB[row][col];
+          const idx = (row * width + col) * 4;
+
+          // Filtra píxeles negros y bordes oscuros del lago/río (alpha = 0 transparente)
+          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
+            data[idx + 3] = 0;
+          } else {
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+          }
         }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      const dataUrl = canvas.toDataURL('image/png');
+      const bounds = [[ymin, xmin], [ymax, xmax]];
+
+      const layer = L.imageOverlay(dataUrl, bounds, {
+        opacity: opacidad,
+        interactive: false
       });
+
       if (visibleInicial) {
         layer.addTo(map);
-        boundsEstudio = layer.getBounds();
-        map.fitBounds(boundsEstudio, { padding: [40, 40] });
+        boundsEstudio = bounds;
+        map.fitBounds(bounds, { padding: [40, 40] });
       }
+
       return { layer, georaster };
     }
 
@@ -656,8 +676,8 @@
     }
 
     Promise.all([
-      cargarGeoTIFF('Villarrica_Temperatura.tif', 0.85, true, 'paneTemp'),
-      cargarGeoTIFF('Villarrica_Humedad.tif', 0.85, false, 'paneHum')
+      crearCapaNativaDesdeTiff('Villarrica_Temperatura.tif', 0.85, true),
+      crearCapaNativaDesdeTiff('Villarrica_Humedad.tif', 0.85, false)
     ]).then(([resTemp, resHum]) => {
       capaTemp = resTemp.layer;
       rasterTemp = resTemp.georaster;
@@ -668,7 +688,7 @@
       document.getElementById('estado-carga').innerHTML = '⚠️ Verifica que <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> estén en la raíz de GitHub.';
     });
 
-    // 4. Sincronización limpia de capas (evita que se peguen o mezclen)
+    // 4. Alternancia fluida entre capas
     function sincronizarCapas() {
       const verTemp = document.getElementById('chk-temp').checked;
       const verHum  = document.getElementById('chk-hum').checked;
@@ -775,7 +795,7 @@
       const g = values[1] ? values[1][row][col] : 0;
       const b = values[2] ? values[2][row][col] : 0;
 
-      if (r === 0 && g === 0 && b === 0) {
+      if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
         return { texto: 'Cuerpo de agua (Lago / Río)', sub: 'Superficie hídrica enmascarada', color: '#38bdf8' };
       }
 
