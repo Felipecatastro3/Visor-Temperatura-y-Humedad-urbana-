@@ -66,19 +66,15 @@
     .panel-body { padding: 14px 16px; }
     .header-row-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .section-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
-    .mix-toggle {
-      font-size: 11px; color: #cbd5e1; display: flex; align-items: center; gap: 5px; cursor: pointer;
-      background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border-glass);
-    }
 
     .layer-card {
       background: var(--bg-card); border: 1px solid var(--border-glass);
       border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
     }
-    .layer-card.active-layer { border-color: rgba(56, 189, 248, 0.55); background: rgba(30, 41, 59, 0.94); }
+    .layer-card.active-layer { border-color: rgba(56, 189, 248, 0.65); background: rgba(30, 41, 59, 0.96); }
     .layer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .switch-label { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .switch-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: #38bdf8; cursor: pointer; }
+    .switch-label input[type="radio"] { width: 16px; height: 16px; accent-color: #38bdf8; cursor: pointer; }
     .pct-badge {
       background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3);
       font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; min-width: 42px; text-align: center;
@@ -161,13 +157,16 @@
     </div>
     <div id="body-izq" class="panel-body">
       <div class="header-row-controls">
-        <span class="section-label">Capas Temáticas</span>
-        <label class="mix-toggle"><input type="checkbox" id="chk-superponer"> Superponer ambas</label>
+        <span class="section-label">Seleccionar Capa Activa (Exclusiva)</span>
+        <button class="quick-op" onclick="ocultarTodasLasCapas()">Ocultar capas</button>
       </div>
 
       <div class="layer-card active-layer" id="card-layer-temp">
         <div class="layer-top">
-          <label class="switch-label"><input type="checkbox" id="chk-temp" checked> <span>🌡️ Temperatura Superficial (°C)</span></label>
+          <label class="switch-label">
+            <input type="radio" name="capa-activa" id="rad-temp" value="temp" checked onchange="activarCapa('temp')">
+            <span>🌡️ Temperatura Superficial (°C)</span>
+          </label>
           <span class="pct-badge" id="pct-temp">85%</span>
         </div>
         <div class="slider-row">
@@ -180,7 +179,10 @@
 
       <div class="layer-card" id="card-layer-hum">
         <div class="layer-top">
-          <label class="switch-label"><input type="checkbox" id="chk-hum"> <span>🌿 Humedad Vegetal y Cobertura</span></label>
+          <label class="switch-label">
+            <input type="radio" name="capa-activa" id="rad-hum" value="hum" onchange="activarCapa('hum')">
+            <span>🌿 Humedad Vegetal y Cobertura</span>
+          </label>
           <span class="pct-badge" id="pct-hum">85%</span>
         </div>
         <div class="slider-row">
@@ -193,7 +195,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Cargando capas GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Cargando datos GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #94a3b8; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -210,8 +212,8 @@
     </div>
     <div id="body-der" class="panel-body">
       <div class="tabs">
-        <button class="tab-btn active" id="btn-tab-temp" onclick="seleccionarCapaExclusiva('temp')">🌡️ Temperatura (°C)</button>
-        <button class="tab-btn" id="btn-tab-hum" onclick="seleccionarCapaExclusiva('hum')">🌿 Humedad Vegetal</button>
+        <button class="tab-btn active" id="btn-tab-temp" onclick="activarCapa('temp')">🌡️ Temperatura (°C)</button>
+        <button class="tab-btn" id="btn-tab-hum" onclick="activarCapa('hum')">🌿 Humedad Vegetal</button>
       </div>
       <div>
         <div class="legend-main-title" id="ley-titulo"></div>
@@ -229,15 +231,6 @@
   <script>
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
 
-    // Panes independientes para encender y apagar capas limpiamente con CSS display
-    const paneTemp = map.createPane('paneTemp');
-    paneTemp.style.zIndex = 410;
-    paneTemp.style.display = 'block';
-
-    const paneHum = map.createPane('paneHum');
-    paneHum.style.zIndex = 420;
-    paneHum.style.display = 'none';
-
     const baseLayers = {
       sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
       dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 }),
@@ -253,52 +246,87 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
+    let capaActivaObj = null;
+    let tipoCapaActiva = 'temp';
     let boundsTemp = null, boundsHum = null;
 
-    async function cargarGeoRaster(url, opacidadInicial, paneName) {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
-      const arrayBuffer = await response.arrayBuffer();
-      const georaster = await parseGeoraster(arrayBuffer);
-
-      const layer = new GeoRasterLayer({
+    function construirLayerDesdeRaster(georaster, opacidad) {
+      return new GeoRasterLayer({
         georaster: georaster,
-        opacity: opacidadInicial,
+        opacity: opacidad,
         resolution: 256,
-        pane: paneName,
         pixelValuesToColorFn: (values) => {
           const [r, g, b] = values;
           if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
           return `rgb(${r}, ${g}, ${b})`;
         }
-      }).addTo(map);
+      });
+    }
 
-      return { layer, georaster, bounds: layer.getBounds() };
+    // Limpia por completo cualquier capa y canvas residual antes de dibujar la nueva
+    function limpiarCapaActual() {
+      if (capaActivaObj) {
+        map.removeLayer(capaActivaObj);
+        capaActivaObj = null;
+      }
+      const overlayPane = map.getPane('overlayPane');
+      if (overlayPane) {
+        overlayPane.querySelectorAll('.leaflet-layer, canvas').forEach(el => el.remove());
+      }
+    }
+
+    function activarCapa(tipo) {
+      tipoCapaActiva = tipo;
+      document.getElementById('rad-temp').checked = (tipo === 'temp');
+      document.getElementById('rad-hum').checked  = (tipo === 'hum');
+      document.getElementById('card-layer-temp').classList.toggle('active-layer', tipo === 'temp');
+      document.getElementById('card-layer-hum').classList.toggle('active-layer', tipo === 'hum');
+      mostrarLeyenda(tipo);
+
+      limpiarCapaActual();
+
+      const raster = (tipo === 'temp') ? rasterTemp : rasterHum;
+      const opacidad = Number(document.getElementById(tipo === 'temp' ? 'sld-temp' : 'sld-hum').value) / 100;
+
+      if (raster) {
+        capaActivaObj = construirLayerDesdeRaster(raster, opacidad).addTo(map);
+      }
+    }
+
+    function ocultarTodasLasCapas() {
+      tipoCapaActiva = 'none';
+      document.getElementById('rad-temp').checked = false;
+      document.getElementById('rad-hum').checked  = false;
+      document.getElementById('card-layer-temp').classList.remove('active-layer');
+      document.getElementById('card-layer-hum').classList.remove('active-layer');
+      limpiarCapaActual();
+    }
+
+    async function leerTiff(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
+      const arrayBuffer = await response.arrayBuffer();
+      return await parseGeoraster(arrayBuffer);
     }
 
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        const resT = await cargarGeoRaster('Villarrica_Temperatura.tif', 0.85, 'paneTemp');
-        capaTemp = resT.layer;
-        rasterTemp = resT.georaster;
-        boundsTemp = resT.bounds;
+        rasterTemp = await leerTiff('Villarrica_Temperatura.tif');
+        activarCapa('temp');
+        boundsTemp = capaActivaObj.getBounds();
         map.fitBounds(boundsTemp, { padding: [40, 40] });
         estado.textContent = '⏳ Temperatura lista · Cargando Humedad...';
       } catch (e) {
-        estado.innerHTML = `⚠️ Error al cargar Temperatura: ${e.message}`;
+        estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
         return;
       }
 
       try {
-        const resH = await cargarGeoRaster('Villarrica_Humedad.tif', 0.85, 'paneHum');
-        capaHum = resH.layer;
-        rasterHum = resH.georaster;
-        boundsHum = resH.bounds;
-        sincronizarCapas();
-        estado.textContent = '✅ Capas listas · Haz clic sobre cualquier punto del mapa';
+        rasterHum = await leerTiff('Villarrica_Humedad.tif');
+        boundsHum = L.latLngBounds([rasterHum.ymin, rasterHum.xmin], [rasterHum.ymax, rasterHum.xmax]);
+        estado.textContent = '✅ Capas listas · Selecciona Temperatura o Humedad';
       } catch (e) {
         estado.innerHTML = `⚠️ Temperatura cargada, error en Humedad: ${e.message}`;
       }
@@ -306,9 +334,7 @@
     iniciarCapas();
 
     function centrarArea() {
-      const verHum = document.getElementById('chk-hum').checked;
-      const verTemp = document.getElementById('chk-temp').checked;
-      if (verHum && !verTemp && boundsHum) {
+      if (tipoCapaActiva === 'hum' && boundsHum) {
         map.fitBounds(boundsHum, { padding: [40, 40] });
       } else if (boundsTemp) {
         map.fitBounds(boundsTemp, { padding: [40, 40] });
@@ -316,46 +342,6 @@
         map.setView([-39.285, -72.227], 14);
       }
     }
-
-    // Control limpio mediante display: block / none de cada contenedor HTML
-    function sincronizarCapas() {
-      const verTemp = document.getElementById('chk-temp').checked;
-      const verHum  = document.getElementById('chk-hum').checked;
-
-      paneTemp.style.display = verTemp ? 'block' : 'none';
-      paneHum.style.display  = verHum  ? 'block' : 'none';
-
-      document.getElementById('card-layer-temp').classList.toggle('active-layer', verTemp);
-      document.getElementById('card-layer-hum').classList.toggle('active-layer', verHum);
-    }
-
-    function seleccionarCapaExclusiva(tipo) {
-      if (!document.getElementById('chk-superponer').checked) {
-        document.getElementById('chk-temp').checked = (tipo === 'temp');
-        document.getElementById('chk-hum').checked  = (tipo === 'hum');
-      } else {
-        if (tipo === 'temp') document.getElementById('chk-temp').checked = true;
-        if (tipo === 'hum')  document.getElementById('chk-hum').checked = true;
-      }
-      sincronizarCapas();
-      mostrarLeyenda(tipo);
-    }
-
-    document.getElementById('chk-temp').addEventListener('change', (e) => {
-      if (e.target.checked) {
-        if (!document.getElementById('chk-superponer').checked) document.getElementById('chk-hum').checked = false;
-        mostrarLeyenda('temp');
-      }
-      sincronizarCapas();
-    });
-
-    document.getElementById('chk-hum').addEventListener('change', (e) => {
-      if (e.target.checked) {
-        if (!document.getElementById('chk-superponer').checked) document.getElementById('chk-temp').checked = false;
-        mostrarLeyenda('hum');
-      }
-      sincronizarCapas();
-    });
 
     document.getElementById('sld-temp').addEventListener('input', (e) => setOpacidad('temp', e.target.value));
     document.getElementById('sld-hum').addEventListener('input', (e) => setOpacidad('hum', e.target.value));
@@ -365,11 +351,11 @@
       if (tipo === 'temp') {
         document.getElementById('sld-temp').value = val;
         document.getElementById('pct-temp').textContent = val + '%';
-        if (capaTemp) capaTemp.setOpacity(val / 100);
+        if (capaActivaObj && tipoCapaActiva === 'temp') capaActivaObj.setOpacity(val / 100);
       } else {
         document.getElementById('sld-hum').value = val;
         document.getElementById('pct-hum').textContent = val + '%';
-        if (capaHum) capaHum.setOpacity(val / 100);
+        if (capaActivaObj && tipoCapaActiva === 'hum') capaActivaObj.setOpacity(val / 100);
       }
     }
 
