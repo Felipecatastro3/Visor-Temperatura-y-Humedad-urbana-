@@ -10,14 +10,12 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg-glass: rgba(255, 255, 255, 0.94);
+      --bg-glass: rgba(255, 255, 255, 0.95);
       --bg-card: #f8fafc;
       --bg-card-hover: #f1f5f9;
       --border-glass: rgba(15, 23, 42, 0.14);
       --text-main: #0f172a;
       --text-muted: #475569;
-      --accent-blue: #0284c7;
-      --accent-green: #059669;
       --shadow-xl: 0 18px 35px -10px rgba(15, 23, 42, 0.22);
     }
 
@@ -211,7 +209,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Procesando capas satelitales...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Descargando archivos GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -261,17 +259,19 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    let datosTemp = null, datosHum = null;
-    let overlayUnico = null;
+    let capaTemp = null, capaHum = null;
+    let rasterTemp = null, rasterHum = null;
+    let boundsTemp = null, boundsHum = null;
     let capaActual = 'temp';
 
-    async function procesarTiffABlob(url) {
+    async function convertirTiffAImageOverlay(url, opacidadInicial) {
       const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
+      if (!response.ok) throw new Error(`No se pudo descargar ${url} (HTTP ${response.status})`);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
 
-      const { numberOfColumns: width, numberOfRows: height, values, xmin, xmax, ymin, ymax } = georaster;
+      const width = georaster.numberOfColumns;
+      const height = georaster.numberOfRows;
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -279,9 +279,9 @@
       const imgData = ctx.createImageData(width, height);
       const data = imgData.data;
 
-      const bandR = values[0];
-      const bandG = values[1] || values[0];
-      const bandB = values[2] || values[0];
+      const bandR = georaster.values[0];
+      const bandG = georaster.values[1] || georaster.values[0];
+      const bandB = georaster.values[2] || georaster.values[0];
 
       for (let row = 0; row < height; row++) {
         for (let col = 0; col < width; col++) {
@@ -302,30 +302,38 @@
       }
       ctx.putImageData(imgData, 0, 0);
 
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      const blobUrl = URL.createObjectURL(blob);
-      const bounds = L.latLngBounds([ymin, xmin], [ymax, xmax]);
+      const pngUrl = canvas.toDataURL('image/png');
+      const bounds = L.latLngBounds([georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]);
+      const overlay = L.imageOverlay(pngUrl, bounds, { opacity: opacidadInicial, interactive: false });
 
-      return { blobUrl, georaster, bounds };
+      return { overlay, georaster, bounds };
     }
 
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        datosTemp = await procesarTiffABlob('Villarrica_Temperatura.tif');
-        overlayUnico = L.imageOverlay(datosTemp.blobUrl, datosTemp.bounds, {
-          opacity: 0.85,
-          interactive: false
-        }).addTo(map);
-        map.fitBounds(datosTemp.bounds, { padding: [40, 40] });
-        estado.textContent = '⏳ Temperatura lista · Cargando Humedad...';
+        estado.textContent = '⏳ Cargando Villarrica_Temperatura.tif...';
+        const resT = await convertirTiffAImageOverlay('Villarrica_Temperatura.tif', 0.85);
+        capaTemp = resT.overlay;
+        rasterTemp = resT.georaster;
+        boundsTemp = resT.bounds;
+        capaTemp.addTo(map);
+        map.fitBounds(boundsTemp, { padding: [40, 40] });
+        estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
       } catch (e) {
         estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
         return;
       }
 
       try {
-        datosHum = await procesarTiffABlob('Villarrica_Humedad.tif');
+        const resH = await convertirTiffAImageOverlay('Villarrica_Humedad.tif', 0.85);
+        capaHum = resH.overlay;
+        rasterHum = resH.georaster;
+        boundsHum = resH.bounds;
+        if (capaActual === 'hum') {
+          if (capaTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
+          capaHum.addTo(map);
+        }
         estado.textContent = '✅ Capas listas · Cambia entre Temperatura y Humedad con 1 clic';
       } catch (e) {
         estado.innerHTML = `⚠️ Temperatura lista, error en Humedad: ${e.message}`;
@@ -333,7 +341,6 @@
     }
     iniciarCapas();
 
-    // Un único overlay dinámico: actualiza URL, límites y opacidad sin cortes ni desfases
     function seleccionarCapa(tipo) {
       capaActual = tipo;
 
@@ -348,28 +355,24 @@
         mostrarLeyenda(tipo);
       }
 
-      if (!overlayUnico) return;
+      // Añade únicamente la capa seleccionada y quita la otra del mapa
+      if (capaTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
+      if (capaHum  && map.hasLayer(capaHum))  map.removeLayer(capaHum);
 
-      if (tipo === 'none') {
-        overlayUnico.setOpacity(0);
-        return;
-      }
-
-      const fuente = (tipo === 'temp') ? datosTemp : datosHum;
-      const opacidad = Number(document.getElementById(tipo === 'temp' ? 'sld-temp' : 'sld-hum').value) / 100;
-
-      if (fuente) {
-        overlayUnico.setUrl(fuente.blobUrl);
-        overlayUnico.setBounds(fuente.bounds);
-        overlayUnico.setOpacity(opacidad);
+      if (tipo === 'temp' && capaTemp) {
+        capaTemp.setOpacity(Number(document.getElementById('sld-temp').value) / 100);
+        capaTemp.addTo(map);
+      } else if (tipo === 'hum' && capaHum) {
+        capaHum.setOpacity(Number(document.getElementById('sld-hum').value) / 100);
+        capaHum.addTo(map);
       }
     }
 
     function centrarArea() {
-      if (capaActual === 'hum' && datosHum) {
-        map.fitBounds(datosHum.bounds, { padding: [40, 40] });
-      } else if (datosTemp) {
-        map.fitBounds(datosTemp.bounds, { padding: [40, 40] });
+      if (capaActual === 'hum' && boundsHum) {
+        map.fitBounds(boundsHum, { padding: [40, 40] });
+      } else if (boundsTemp) {
+        map.fitBounds(boundsTemp, { padding: [40, 40] });
       } else {
         map.setView([-39.285, -72.227], 14);
       }
@@ -438,8 +441,8 @@
     let marcador = null;
     map.on('click', (e) => {
       const { lat, lng } = e.latlng;
-      const resT = inspeccionarPunto(datosTemp ? datosTemp.georaster : null, lat, lng, 'temp');
-      const resH = inspeccionarPunto(datosHum ? datosHum.georaster : null, lat, lng, 'hum');
+      const resT = inspeccionarPunto(rasterTemp, lat, lng, 'temp');
+      const resH = inspeccionarPunto(rasterHum, lat, lng, 'hum');
 
       if (marcador) map.removeLayer(marcador);
       marcador = L.circleMarker([lat, lng], { radius: 7, color: '#0f172a', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map);
