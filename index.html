@@ -23,7 +23,7 @@
     * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #132a46; cursor: crosshair; }
 
-    .leaflet-overlay-pane canvas { pointer-events: none; }
+    .leaflet-overlay-pane canvas, .leaflet-pane canvas { pointer-events: none; }
 
     #topbar {
       position: absolute; top: 16px; left: 16px; right: 16px; z-index: 1000;
@@ -231,6 +231,12 @@
   <script>
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
 
+    // Panes separados por capa para evitar cualquier cruce en el DOM
+    const paneTemp = map.createPane('paneTemp');
+    paneTemp.style.zIndex = 410;
+    const paneHum = map.createPane('paneHum');
+    paneHum.style.zIndex = 420;
+
     const baseLayers = {
       sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
       dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 }),
@@ -249,14 +255,19 @@
     let rasterTemp = null, rasterHum = null;
     let capaActivaObj = null;
     let tipoCapaActiva = 'temp';
+    let tokenRender = 0; // Cancela cualquier tile atrasado de la capa anterior
     let boundsTemp = null, boundsHum = null;
 
-    function construirLayerDesdeRaster(georaster, opacidad) {
+    function construirLayerDesdeRaster(georaster, opacidad, tipoCapa, tokenActual) {
+      const paneDestino = (tipoCapa === 'temp') ? 'paneTemp' : 'paneHum';
       return new GeoRasterLayer({
         georaster: georaster,
         opacity: opacidad,
         resolution: 256,
+        pane: paneDestino,
         pixelValuesToColorFn: (values) => {
+          // Si el usuario ya cambió de capa o apagó las capas, aborta el pintado de este píxel atrasado
+          if (tokenActual !== tokenRender || tipoCapaActiva !== tipoCapa) return null;
           const [r, g, b] = values;
           if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
           return `rgb(${r}, ${g}, ${b})`;
@@ -264,43 +275,47 @@
       });
     }
 
-    // Limpia por completo cualquier capa y canvas residual antes de dibujar la nueva
-    function limpiarCapaActual() {
+    function limpiarTodoRaster() {
+      tokenRender++;
       if (capaActivaObj) {
-        map.removeLayer(capaActivaObj);
+        try { map.removeLayer(capaActivaObj); } catch (e) {}
         capaActivaObj = null;
       }
-      const overlayPane = map.getPane('overlayPane');
-      if (overlayPane) {
-        overlayPane.querySelectorAll('.leaflet-layer, canvas').forEach(el => el.remove());
-      }
+      paneTemp.innerHTML = '';
+      paneHum.innerHTML = '';
     }
 
     function activarCapa(tipo) {
+      limpiarTodoRaster();
       tipoCapaActiva = tipo;
+      const miToken = tokenRender;
+
+      paneTemp.style.display = (tipo === 'temp') ? 'block' : 'none';
+      paneHum.style.display  = (tipo === 'hum')  ? 'block' : 'none';
+
       document.getElementById('rad-temp').checked = (tipo === 'temp');
       document.getElementById('rad-hum').checked  = (tipo === 'hum');
       document.getElementById('card-layer-temp').classList.toggle('active-layer', tipo === 'temp');
       document.getElementById('card-layer-hum').classList.toggle('active-layer', tipo === 'hum');
       mostrarLeyenda(tipo);
 
-      limpiarCapaActual();
-
       const raster = (tipo === 'temp') ? rasterTemp : rasterHum;
       const opacidad = Number(document.getElementById(tipo === 'temp' ? 'sld-temp' : 'sld-hum').value) / 100;
 
       if (raster) {
-        capaActivaObj = construirLayerDesdeRaster(raster, opacidad).addTo(map);
+        capaActivaObj = construirLayerDesdeRaster(raster, opacidad, tipo, miToken).addTo(map);
       }
     }
 
     function ocultarTodasLasCapas() {
+      limpiarTodoRaster();
       tipoCapaActiva = 'none';
+      paneTemp.style.display = 'none';
+      paneHum.style.display  = 'none';
       document.getElementById('rad-temp').checked = false;
       document.getElementById('rad-hum').checked  = false;
       document.getElementById('card-layer-temp').classList.remove('active-layer');
       document.getElementById('card-layer-hum').classList.remove('active-layer');
-      limpiarCapaActual();
     }
 
     async function leerTiff(url) {
@@ -326,7 +341,7 @@
       try {
         rasterHum = await leerTiff('Villarrica_Humedad.tif');
         boundsHum = L.latLngBounds([rasterHum.ymin, rasterHum.xmin], [rasterHum.ymax, rasterHum.xmax]);
-        estado.textContent = '✅ Capas listas · Selecciona Temperatura o Humedad';
+        estado.textContent = '✅ Capas listas · Alterna sin solapamiento';
       } catch (e) {
         estado.innerHTML = `⚠️ Temperatura cargada, error en Humedad: ${e.message}`;
       }
