@@ -11,8 +11,8 @@
   <style>
     :root {
       --bg-glass: rgba(15, 23, 42, 0.88);
-      --bg-card: rgba(30, 41, 59, 0.75);
-      --bg-card-hover: rgba(51, 65, 85, 0.92);
+      --bg-card: rgba(30, 41, 59, 0.78);
+      --bg-card-hover: rgba(51, 65, 85, 0.94);
       --border-glass: rgba(148, 163, 184, 0.24);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
@@ -31,8 +31,13 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #090d16;
+      background: #132a46;
       cursor: crosshair;
+    }
+
+    .leaflet-image-layer {
+      transition: opacity 0.15s ease-out;
+      will-change: opacity, transform;
     }
 
     /* CABECERA FLOTANTE SUPERIOR */
@@ -112,11 +117,10 @@
     .pill-btn:hover {
       background: var(--bg-card-hover);
       border-color: rgba(56, 189, 248, 0.5);
-      transform: translateY(-1px);
     }
 
     .pill-btn.active {
-      background: rgba(56, 189, 248, 0.2);
+      background: rgba(56, 189, 248, 0.22);
       border-color: var(--accent-blue);
       color: var(--accent-blue);
     }
@@ -576,17 +580,12 @@
       zoomControl: true
     }).setView([-39.285, -72.227], 14);
 
-    // 2. Mapas base intercambiables
+    // 2. Mapas base estables (Google Satélite Híbrido sin recuadros negros + Oscuro + Calles)
     const baseLayers = {
-      sat: L.layerGroup([
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: 'Satélite Esri | Datos Sentinel-2 y Landsat',
-          maxZoom: 19
-        }),
-        L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19
-        })
-      ]),
+      sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        attribution: 'Satélite Google | Datos Sentinel-2 y Landsat',
+        maxZoom: 20
+      }),
       dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap &copy; CARTO',
         maxZoom: 19
@@ -607,12 +606,12 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    // 3. Convertir GeoTIFF a ImageOverlay nativo (cero congelamiento y transparencia limpia del lago)
+    // 3. Convertir GeoTIFF a Blob URL binario ligero (cero congelamientos al cambiar de capa)
     let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
     let boundsEstudio = null;
 
-    async function crearCapaNativaDesdeTiff(url, opacidad, visibleInicial) {
+    async function crearCapaRapidaDesdeTiff(url, opacidadInicial, visibleInicial) {
       const response = await fetch(url + '?t=' + Date.now());
       if (!response.ok) throw new Error('Archivo no encontrado: ' + url);
       const arrayBuffer = await response.arrayBuffer();
@@ -637,7 +636,7 @@
           const b = bandB[row][col];
           const idx = (row * width + col) * 4;
 
-          // Filtra píxeles negros y bordes oscuros del lago/río (alpha = 0 transparente)
+          // Filtra lago, río y bordes oscuros sin dato
           if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
             data[idx + 3] = 0;
           } else {
@@ -650,16 +649,18 @@
       }
 
       ctx.putImageData(imgData, 0, 0);
-      const dataUrl = canvas.toDataURL('image/png');
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const blobUrl = URL.createObjectURL(blob);
       const bounds = [[ymin, xmin], [ymax, xmax]];
 
-      const layer = L.imageOverlay(dataUrl, bounds, {
-        opacity: opacidad,
+      // Ambas capas se añaden una sola vez al mapa y alternan por opacidad (0 ms, sin freeze)
+      const layer = L.imageOverlay(blobUrl, bounds, {
+        opacity: visibleInicial ? opacidadInicial : 0,
         interactive: false
-      });
+      }).addTo(map);
 
       if (visibleInicial) {
-        layer.addTo(map);
         boundsEstudio = bounds;
         map.fitBounds(bounds, { padding: [40, 40] });
       }
@@ -676,8 +677,8 @@
     }
 
     Promise.all([
-      crearCapaNativaDesdeTiff('Villarrica_Temperatura.tif', 0.85, true),
-      crearCapaNativaDesdeTiff('Villarrica_Humedad.tif', 0.85, false)
+      crearCapaRapidaDesdeTiff('Villarrica_Temperatura.tif', 0.85, true),
+      crearCapaRapidaDesdeTiff('Villarrica_Humedad.tif', 0.85, false)
     ]).then(([resTemp, resHum]) => {
       capaTemp = resTemp.layer;
       rasterTemp = resTemp.georaster;
@@ -688,19 +689,15 @@
       document.getElementById('estado-carga').innerHTML = '⚠️ Verifica que <strong>Villarrica_Temperatura.tif</strong> y <strong>Villarrica_Humedad.tif</strong> estén en la raíz de GitHub.';
     });
 
-    // 4. Alternancia fluida entre capas
+    // 4. Alternancia instantánea por opacidad (nunca se pega ni bloquea)
     function sincronizarCapas() {
       const verTemp = document.getElementById('chk-temp').checked;
       const verHum  = document.getElementById('chk-hum').checked;
+      const opTemp  = Number(document.getElementById('sld-temp').value) / 100;
+      const opHum   = Number(document.getElementById('sld-hum').value) / 100;
 
-      if (capaTemp) {
-        if (verTemp && !map.hasLayer(capaTemp)) capaTemp.addTo(map);
-        if (!verTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
-      }
-      if (capaHum) {
-        if (verHum && !map.hasLayer(capaHum)) capaHum.addTo(map);
-        if (!verHum && map.hasLayer(capaHum)) map.removeLayer(capaHum);
-      }
+      if (capaTemp) capaTemp.setOpacity(verTemp ? opTemp : 0);
+      if (capaHum)  capaHum.setOpacity(verHum ? opHum : 0);
 
       document.getElementById('card-layer-temp').classList.toggle('active-layer', verTemp);
       document.getElementById('card-layer-hum').classList.toggle('active-layer', verHum);
@@ -745,11 +742,11 @@
       if (tipo === 'temp') {
         document.getElementById('sld-temp').value = val;
         document.getElementById('pct-temp').textContent = val + '%';
-        if (capaTemp) capaTemp.setOpacity(val / 100);
+        if (capaTemp && document.getElementById('chk-temp').checked) capaTemp.setOpacity(val / 100);
       } else {
         document.getElementById('sld-hum').value = val;
         document.getElementById('pct-hum').textContent = val + '%';
-        if (capaHum) capaHum.setOpacity(val / 100);
+        if (capaHum && document.getElementById('chk-hum').checked) capaHum.setOpacity(val / 100);
       }
     }
 
