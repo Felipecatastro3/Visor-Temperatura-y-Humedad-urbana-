@@ -5,36 +5,58 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor Urbano Villarrica</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body, html {
       width: 100%;
       height: 100%;
-      overflow: hidden;
       background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
     }
-    .contenedor-visor {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
+    .card {
+      background: #1e293b;
+      border: 1.5px solid #38bdf8;
+      border-radius: 14px;
+      padding: 32px 28px;
+      max-width: 460px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     }
-    iframe {
-      position: absolute;
-      top: -76px; /* Oculta por completo la cabecera y el logotipo de Google Earth Engine */
-      left: 0;
-      width: 100%;
-      height: calc(100% + 76px);
+    h1 { font-size: 20px; margin-bottom: 10px; color: #f8fafc; }
+    p { font-size: 14px; color: #cbd5e1; margin-bottom: 22px; line-height: 1.5; }
+    button {
+      background: #0284c7;
+      color: #ffffff;
       border: none;
+      padding: 13px 24px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
     }
+    button:hover { background: #0369a1; }
   </style>
 </head>
 <body>
-  <div class="contenedor-visor">
-    <iframe src="https://just-clover-515112-s0.projects.earthengine.app/view/analsis-urbano" allowfullscreen></iframe>
+  <div class="card">
+    <h1>🗺️ Visor Urbano — Villarrica</h1>
+    <p>Diagnóstico satelital de temperatura superficial y humedad vegetal (Nov – Dic 2026) con navegación y zoom libre.</p>
+    <button onclick="abrirVisorLibre()">Abrir Visor Interactivo (Zoom Libre)</button>
   </div>
+
+  <script>
+    const URL_GEE = "PEGA_AQUI_EL_ENLACE_DE_TU_APP";
+
+    function abrirVisorLibre() {
+      // Abre el visor fuera de iframe (libera el zoom con rueda sin tecla Ctrl)
+      window.location.href = URL_GEE;
+    }
+  </script>
 </body>
 </html>
