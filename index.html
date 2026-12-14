@@ -229,6 +229,15 @@
   <script>
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
 
+    // Panes independientes para encender y apagar capas limpiamente con CSS display
+    const paneTemp = map.createPane('paneTemp');
+    paneTemp.style.zIndex = 410;
+    paneTemp.style.display = 'block';
+
+    const paneHum = map.createPane('paneHum');
+    paneHum.style.zIndex = 420;
+    paneHum.style.display = 'none';
+
     const baseLayers = {
       sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
       dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 }),
@@ -246,19 +255,19 @@
 
     let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
-    let boundsEstudio = null;
+    let boundsTemp = null, boundsHum = null;
 
-    async function cargarGeoRaster(url, opacidadInicial, visibleInicial) {
+    async function cargarGeoRaster(url, opacidadInicial, paneName) {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
 
-      // Se añade una sola vez al mapa; si inicia oculta se deja en opacity: 0 para no congelar al alternar
       const layer = new GeoRasterLayer({
         georaster: georaster,
-        opacity: visibleInicial ? opacidadInicial : 0,
+        opacity: opacidadInicial,
         resolution: 256,
+        pane: paneName,
         pixelValuesToColorFn: (values) => {
           const [r, g, b] = values;
           if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
@@ -266,19 +275,17 @@
         }
       }).addTo(map);
 
-      if (visibleInicial) {
-        boundsEstudio = layer.getBounds();
-        map.fitBounds(boundsEstudio, { padding: [40, 40] });
-      }
-      return { layer, georaster };
+      return { layer, georaster, bounds: layer.getBounds() };
     }
 
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        const resT = await cargarGeoRaster('Villarrica_Temperatura.tif', 0.85, true);
+        const resT = await cargarGeoRaster('Villarrica_Temperatura.tif', 0.85, 'paneTemp');
         capaTemp = resT.layer;
         rasterTemp = resT.georaster;
+        boundsTemp = resT.bounds;
+        map.fitBounds(boundsTemp, { padding: [40, 40] });
         estado.textContent = '⏳ Temperatura lista · Cargando Humedad...';
       } catch (e) {
         estado.innerHTML = `⚠️ Error al cargar Temperatura: ${e.message}`;
@@ -286,9 +293,11 @@
       }
 
       try {
-        const resH = await cargarGeoRaster('Villarrica_Humedad.tif', 0.85, false);
+        const resH = await cargarGeoRaster('Villarrica_Humedad.tif', 0.85, 'paneHum');
         capaHum = resH.layer;
         rasterHum = resH.georaster;
+        boundsHum = resH.bounds;
+        sincronizarCapas();
         estado.textContent = '✅ Capas listas · Haz clic sobre cualquier punto del mapa';
       } catch (e) {
         estado.innerHTML = `⚠️ Temperatura cargada, error en Humedad: ${e.message}`;
@@ -297,18 +306,24 @@
     iniciarCapas();
 
     function centrarArea() {
-      if (boundsEstudio) map.fitBounds(boundsEstudio, { padding: [40, 40] });
-      else map.setView([-39.285, -72.227], 14);
+      const verHum = document.getElementById('chk-hum').checked;
+      const verTemp = document.getElementById('chk-temp').checked;
+      if (verHum && !verTemp && boundsHum) {
+        map.fitBounds(boundsHum, { padding: [40, 40] });
+      } else if (boundsTemp) {
+        map.fitBounds(boundsTemp, { padding: [40, 40] });
+      } else {
+        map.setView([-39.285, -72.227], 14);
+      }
     }
 
+    // Control limpio mediante display: block / none de cada contenedor HTML
     function sincronizarCapas() {
       const verTemp = document.getElementById('chk-temp').checked;
       const verHum  = document.getElementById('chk-hum').checked;
-      const opTemp  = Number(document.getElementById('sld-temp').value) / 100;
-      const opHum   = Number(document.getElementById('sld-hum').value) / 100;
 
-      if (capaTemp) capaTemp.setOpacity(verTemp ? opTemp : 0);
-      if (capaHum)  capaHum.setOpacity(verHum ? opHum : 0);
+      paneTemp.style.display = verTemp ? 'block' : 'none';
+      paneHum.style.display  = verHum  ? 'block' : 'none';
 
       document.getElementById('card-layer-temp').classList.toggle('active-layer', verTemp);
       document.getElementById('card-layer-hum').classList.toggle('active-layer', verHum);
@@ -350,11 +365,11 @@
       if (tipo === 'temp') {
         document.getElementById('sld-temp').value = val;
         document.getElementById('pct-temp').textContent = val + '%';
-        if (capaTemp && document.getElementById('chk-temp').checked) capaTemp.setOpacity(val / 100);
+        if (capaTemp) capaTemp.setOpacity(val / 100);
       } else {
         document.getElementById('sld-hum').value = val;
         document.getElementById('pct-hum').textContent = val + '%';
-        if (capaHum && document.getElementById('chk-hum').checked) capaHum.setOpacity(val / 100);
+        if (capaHum) capaHum.setOpacity(val / 100);
       }
     }
 
@@ -379,7 +394,7 @@
       const col = Math.floor((lng - xmin) / pixelWidth);
       const row = Math.floor((ymax - lat) / pixelHeight);
       if (col < 0 || col >= numberOfColumns || row < 0 || row >= numberOfRows) {
-        return { texto: 'Fuera del área de estudio', sub: 'Haz clic dentro del polígono urbano', color: '#94a3b8' };
+        return { texto: 'Fuera de cobertura de esta capa', sub: 'Este sector no fue exportado en este archivo', color: '#94a3b8' };
       }
       const r = values[0][row][col], g = values[1] ? values[1][row][col] : 0, b = values[2] ? values[2][row][col] : 0;
       if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
