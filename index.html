@@ -156,7 +156,7 @@
       <div class="brand-badge">🛰️</div>
       <div>
         <div class="brand-title">Diagnóstico Térmico e Hídrico Urbano — Villarrica</div>
-        <div class="brand-sub">Resolución 10 m · Downscaling Sentinel-2 & Landsat 8/9 · Oct – Dic 2026</div>
+        <div class="brand-sub">Resolución espacial 10 m · Análisis Territorial · Oct – Dic 2026</div>
       </div>
     </div>
     <div class="top-actions">
@@ -208,7 +208,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Analizando rangos reales de ambos GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Analizando rangos reales de las capas...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -244,7 +244,7 @@
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.225], 14);
 
     const baseLayers = {
-      sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
+      sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Visor Diagnóstico Urbano — Villarrica', maxZoom: 20 }),
       streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 })
     };
     let mapaBaseActual = baseLayers.sat.addTo(map);
@@ -435,7 +435,7 @@
         rangoHum = resH.cal;
         if (capaActual === 'hum') mostrarLeyenda('hum');
         aplicarCapaActivaEnMapa();
-        estado.textContent = `✅ Calibrado · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | NDMI: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
+        estado.textContent = `✅ Calibrado · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | Índice Hídrico: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
       } catch (e) {
         estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temp OK, error en Humedad: ${e.message}</span>`;
       }
@@ -528,11 +528,11 @@
         return { texto: `${valor.toFixed(1)} °C · Foco Crítico de Calor`, sub: 'Suelo desnudo expuesto al sol, galpones y superf. de alta radiación', color: '#dc2626' };
       } else {
         const [h1, h2, h3, h4] = rangoHum.cortes;
-        if (valor < h1) return { texto: `Suelo Desnudo / Superf. Seca (NDMI ${valor.toFixed(2)})`, sub: 'Suelo desnudo árido, ripio, techos o pavimento sin cobertura vegetal', color: '#92400e' };
-        if (valor < h2) return { texto: `Seco · Baja Retención (NDMI ${valor.toFixed(2)})`, sub: 'Suelo parcialmente desnudo o pastizal seco con estrés hídrico', color: '#b45309' };
-        if (valor < h3) return { texto: `Humedad Moderada (NDMI ${valor.toFixed(2)})`, sub: 'Praderas urbanas y matorral abierto en equilibrio hídrico', color: '#4d7c0f' };
-        if (valor < h4) return { texto: `Húmedo · Vigor Alto (NDMI ${valor.toFixed(2)})`, sub: 'Cobertura vegetal activa y arboleda con buena retención', color: '#15803d' };
-        return { texto: `Muy Húmedo · Saturación (NDMI ${valor.toFixed(2)})`, sub: 'Vegetación ribereña densa, humedales y bosque nativo', color: '#065f46' };
+        if (valor < h1) return { texto: `Suelo Desnudo / Superf. Seca (${valor.toFixed(2)})`, sub: 'Suelo desnudo árido, ripio, techos o pavimento sin cobertura vegetal', color: '#92400e' };
+        if (valor < h2) return { texto: `Seco · Baja Retención (${valor.toFixed(2)})`, sub: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol', color: '#b45309' };
+        if (valor < h3) return { texto: `Humedad Moderada (${valor.toFixed(2)})`, sub: 'Praderas urbanas y matorral abierto en equilibrio hídrico', color: '#4d7c0f' };
+        if (valor < h4) return { texto: `Húmedo · Vigor Alto (${valor.toFixed(2)})`, sub: 'Cobertura vegetal activa y arboleda con buena retención', color: '#15803d' };
+        return { texto: `Muy Húmedo · Saturación (${valor.toFixed(2)})`, sub: 'Vegetación ribereña densa, humedales y bosque nativo', color: '#065f46' };
       }
     }
 
@@ -580,7 +580,7 @@
       } else {
         const [h1, h2, h3, h4] = rangoHum.cortes.map(v => v.toFixed(2));
         return {
-          titulo: 'Humedad Vegetal y Cobertura Urbana (NDMI)',
+          titulo: 'Humedad Vegetal y Cobertura Urbana',
           sub: `Rango observado en el ráster: ${rangoHum.pMin.toFixed(2)} a ${rangoHum.pMax.toFixed(2)}`,
           gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
           min: `🟤 ≤ ${rangoHum.pMin.toFixed(2)} (Seco)`,
