@@ -22,8 +22,6 @@
     * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #e2e8f0; cursor: crosshair; }
 
-    .leaflet-overlay-pane canvas, .leaflet-pane canvas { pointer-events: none; }
-
     #topbar {
       position: absolute; top: 16px; left: 16px; right: 16px; z-index: 1000;
       display: flex; justify-content: space-between; align-items: center;
@@ -158,7 +156,7 @@
       <div class="brand-badge">🛰️</div>
       <div>
         <div class="brand-title">Diagnóstico Térmico e Hídrico Urbano — Villarrica</div>
-        <div class="brand-sub">Resolución 10 m · Sentinel-2 & Landsat 8/9 · Nov – Dic 2026</div>
+        <div class="brand-sub">Resolución 10 m · Downscaling Sentinel-2 & Landsat 8/9 · Oct – Dic 2026</div>
       </div>
     </div>
     <div class="top-actions">
@@ -211,7 +209,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Descargando GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Cargando capas satelitales...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -243,9 +241,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/georaster"></script>
-  <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
   <script>
-    const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
+    const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.225], 14);
 
     const baseLayers = {
       sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
@@ -262,69 +259,67 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
+    let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
-    let capaActivaObj = null;
+    let boundsEstudio = null;
     let capaActual = 'temp';
-    let boundsTemp = null, boundsHum = null;
 
-    function dibujarCapaActiva() {
-      if (capaActivaObj) {
-        map.removeLayer(capaActivaObj);
-        capaActivaObj = null;
-      }
-
-      const raster = (capaActual === 'temp') ? rasterTemp : (capaActual === 'hum' ? rasterHum : null);
-      if (!raster) return;
-
-      const opacidad = Number(document.getElementById(capaActual === 'temp' ? 'sld-temp' : 'sld-hum').value) / 100;
-      capaActivaObj = new GeoRasterLayer({
-        georaster: raster,
-        opacity: opacidad,
-        resolution: 128,
-        pixelValuesToColorFn: (values) => {
-          const [r, g, b] = values;
-          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
-          return `rgb(${r}, ${g}, ${b})`;
-        }
-      }).addTo(map);
-    }
-
-    function seleccionarCapa(tipo) {
-      capaActual = tipo;
-
-      document.getElementById('btn-mode-temp').className = 'mode-btn' + (tipo === 'temp' ? ' active-temp' : '');
-      document.getElementById('btn-mode-hum').className  = 'mode-btn' + (tipo === 'hum'  ? ' active-hum'  : '');
-      document.getElementById('btn-mode-off').className  = 'mode-btn' + (tipo === 'none' ? ' active-off'  : '');
-
-      document.getElementById('card-layer-temp').className = 'layer-card' + (tipo === 'temp' ? ' selected-temp' : '');
-      document.getElementById('card-layer-hum').className  = 'layer-card' + (tipo === 'hum'  ? ' selected-hum'  : '');
-
-      if (tipo === 'temp' || tipo === 'hum') {
-        mostrarLeyenda(tipo);
-      }
-
-      dibujarCapaActiva();
-    }
-
-    async function descargarTiff(url) {
+    async function prepararCapaDesdeGeoTiff(url, opacidadInicial) {
       const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status} al leer ${url}`);
+      if (!response.ok) throw new Error(`No encontrado: ${url} (HTTP ${response.status})`);
       const arrayBuffer = await response.arrayBuffer();
-      return await parseGeoraster(arrayBuffer);
+      const georaster = await parseGeoraster(arrayBuffer);
+
+      const width = georaster.numberOfColumns;
+      const height = georaster.numberOfRows;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(width, height);
+      const data = imgData.data;
+
+      const bandR = georaster.values[0];
+      const bandG = georaster.values[1] || georaster.values[0];
+      const bandB = georaster.values[2] || georaster.values[0];
+
+      for (let row = 0; row < height; row++) {
+        for (let col = 0; col < width; col++) {
+          const r = bandR[row][col];
+          const g = bandG[row][col];
+          const b = bandB[row][col];
+          const idx = (row * width + col) * 4;
+
+          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
+            data[idx + 3] = 0;
+          } else {
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const blobUrl = URL.createObjectURL(blob);
+      const bounds = L.latLngBounds([georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]);
+      const overlay = L.imageOverlay(blobUrl, bounds, { opacity: opacidadInicial, interactive: false });
+
+      return { overlay, georaster, bounds };
     }
 
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
         estado.textContent = '⏳ Cargando Villarrica_Temperatura.tif...';
-        rasterTemp = await descargarTiff('Villarrica_Temperatura.tif');
-        if (capaActual === 'temp') {
-          dibujarCapaActiva();
-          if (capaActivaObj) {
-            boundsTemp = capaActivaObj.getBounds();
-            map.fitBounds(boundsTemp, { padding: [40, 40] });
-          }
-        }
+        const resT = await prepararCapaDesdeGeoTiff('Villarrica_Temperatura.tif', 0.85);
+        capaTemp = resT.overlay;
+        rasterTemp = resT.georaster;
+        boundsEstudio = resT.bounds;
+        map.fitBounds(boundsEstudio, { padding: [40, 40] });
+        aplicarCapaActivaEnMapa();
         estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
       } catch (e) {
         estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
@@ -332,25 +327,46 @@
       }
 
       try {
-        rasterHum = await descargarTiff('Villarrica_Humedad.tif');
-        if (capaActual === 'hum') {
-          dibujarCapaActiva();
-        }
-        estado.textContent = '✅ Capas listas · Usa los botones superiores para alternar';
+        const resH = await prepararCapaDesdeGeoTiff('Villarrica_Humedad.tif', 0.85);
+        capaHum = resH.overlay;
+        rasterHum = resH.georaster;
+        aplicarCapaActivaEnMapa();
+        estado.textContent = '✅ Capas listas · Cambio instantáneo (0 ms)';
       } catch (e) {
         estado.innerHTML = `⚠️ Temperatura lista, error en Humedad: ${e.message}`;
       }
     }
     iniciarCapas();
 
-    function centrarArea() {
-      if (capaActivaObj) {
-        map.fitBounds(capaActivaObj.getBounds(), { padding: [40, 40] });
-      } else if (boundsTemp) {
-        map.fitBounds(boundsTemp, { padding: [40, 40] });
-      } else {
-        map.setView([-39.285, -72.227], 14);
+    function aplicarCapaActivaEnMapa() {
+      if (capaTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
+      if (capaHum  && map.hasLayer(capaHum))  map.removeLayer(capaHum);
+
+      if (capaActual === 'temp' && capaTemp) {
+        capaTemp.setOpacity(Number(document.getElementById('sld-temp').value) / 100);
+        capaTemp.addTo(map);
+      } else if (capaActual === 'hum' && capaHum) {
+        capaHum.setOpacity(Number(document.getElementById('sld-hum').value) / 100);
+        capaHum.addTo(map);
       }
+    }
+
+    function seleccionarCapa(tipo) {
+      capaActual = tipo;
+      document.getElementById('btn-mode-temp').className = 'mode-btn' + (tipo === 'temp' ? ' active-temp' : '');
+      document.getElementById('btn-mode-hum').className  = 'mode-btn' + (tipo === 'hum'  ? ' active-hum'  : '');
+      document.getElementById('btn-mode-off').className  = 'mode-btn' + (tipo === 'none' ? ' active-off'  : '');
+
+      document.getElementById('card-layer-temp').className = 'layer-card' + (tipo === 'temp' ? ' selected-temp' : '');
+      document.getElementById('card-layer-hum').className  = 'layer-card' + (tipo === 'hum'  ? ' selected-hum'  : '');
+
+      if (tipo === 'temp' || tipo === 'hum') mostrarLeyenda(tipo);
+      aplicarCapaActivaEnMapa();
+    }
+
+    function centrarArea() {
+      if (boundsEstudio) map.fitBounds(boundsEstudio, { padding: [40, 40] });
+      else map.setView([-39.285, -72.225], 14);
     }
 
     document.getElementById('sld-temp').addEventListener('input', (e) => setOpacidad('temp', e.target.value));
@@ -361,14 +377,11 @@
       if (tipo === 'temp') {
         document.getElementById('sld-temp').value = val;
         document.getElementById('pct-temp').textContent = val + '%';
-        if (capaActual !== 'temp') seleccionarCapa('temp');
-        else if (capaActivaObj) capaActivaObj.setOpacity(val / 100);
       } else {
         document.getElementById('sld-hum').value = val;
         document.getElementById('pct-hum').textContent = val + '%';
-        if (capaActual !== 'hum') seleccionarCapa('hum');
-        else if (capaActivaObj) capaActivaObj.setOpacity(val / 100);
       }
+      seleccionarCapa(tipo);
     }
 
     function estimarValorContinuo(r, g, b, stops, minVal, maxVal) {
@@ -392,7 +405,7 @@
       const col = Math.floor((lng - xmin) / pixelWidth);
       const row = Math.floor((ymax - lat) / pixelHeight);
       if (col < 0 || col >= numberOfColumns || row < 0 || row >= numberOfRows) {
-        return { texto: 'Fuera de cobertura de esta capa', sub: 'Este sector no fue exportado en este archivo', color: '#64748b' };
+        return { texto: 'Fuera de cobertura', sub: 'Haz clic dentro del área de estudio', color: '#64748b' };
       }
       const r = values[0][row][col], g = values[1] ? values[1][row][col] : 0, b = values[2] ? values[2][row][col] : 0;
       if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
@@ -443,7 +456,7 @@
     const diccionarioLeyendas = {
       temp: {
         titulo: 'Temperatura Superficial Urbana (°C)',
-        sub: 'Distribución térmica estimada (10 m · Nov – Dic 2026)',
+        sub: 'Downscaling 10 m · Sentinel-2 & Landsat 8/9',
         gradiente: 'linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047, #f97316, #b91c1c)',
         min: '❄️ < 20 °C (Fresco)', max: '🔥 > 32 °C (Calor crítico)',
         items: [
