@@ -22,6 +22,8 @@
     * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html, #map { width: 100%; height: 100%; overflow: hidden; background: #e2e8f0; cursor: crosshair; }
 
+    .leaflet-overlay-pane canvas, .leaflet-pane canvas { pointer-events: none; }
+
     #topbar {
       position: absolute; top: 16px; left: 16px; right: 16px; z-index: 1000;
       display: flex; justify-content: space-between; align-items: center;
@@ -209,7 +211,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Descargando archivos GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Leyendo archivos GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -241,6 +243,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/georaster"></script>
+  <script src="https://unpkg.com/georaster-layer-for-leaflet"></script>
   <script>
     const map = L.map('map', { scrollWheelZoom: true, zoomControl: true }).setView([-39.285, -72.227], 14);
 
@@ -259,90 +262,28 @@
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
-    let capaTemp = null, capaHum = null;
     let rasterTemp = null, rasterHum = null;
-    let boundsTemp = null, boundsHum = null;
+    let capaActivaObj = null;
     let capaActual = 'temp';
+    let renderToken = 0;
+    let boundsTemp = null, boundsHum = null;
 
-    async function convertirTiffAImageOverlay(url, opacidadInicial) {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`No se pudo descargar ${url} (HTTP ${response.status})`);
-      const arrayBuffer = await response.arrayBuffer();
-      const georaster = await parseGeoraster(arrayBuffer);
-
-      const width = georaster.numberOfColumns;
-      const height = georaster.numberOfRows;
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(width, height);
-      const data = imgData.data;
-
-      const bandR = georaster.values[0];
-      const bandG = georaster.values[1] || georaster.values[0];
-      const bandB = georaster.values[2] || georaster.values[0];
-
-      for (let row = 0; row < height; row++) {
-        for (let col = 0; col < width; col++) {
-          const r = bandR[row][col];
-          const g = bandG[row][col];
-          const b = bandB[row][col];
-          const idx = (row * width + col) * 4;
-
-          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
-            data[idx + 3] = 0;
-          } else {
-            data[idx] = r;
-            data[idx + 1] = g;
-            data[idx + 2] = b;
-            data[idx + 3] = 255;
-          }
-        }
+    function limpiarCapaActual() {
+      renderToken++;
+      if (capaActivaObj) {
+        try { map.removeLayer(capaActivaObj); } catch (e) {}
+        capaActivaObj = null;
       }
-      ctx.putImageData(imgData, 0, 0);
-
-      const pngUrl = canvas.toDataURL('image/png');
-      const bounds = L.latLngBounds([georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]);
-      const overlay = L.imageOverlay(pngUrl, bounds, { opacity: opacidadInicial, interactive: false });
-
-      return { overlay, georaster, bounds };
-    }
-
-    async function iniciarCapas() {
-      const estado = document.getElementById('estado-carga');
-      try {
-        estado.textContent = '⏳ Cargando Villarrica_Temperatura.tif...';
-        const resT = await convertirTiffAImageOverlay('Villarrica_Temperatura.tif', 0.85);
-        capaTemp = resT.overlay;
-        rasterTemp = resT.georaster;
-        boundsTemp = resT.bounds;
-        capaTemp.addTo(map);
-        map.fitBounds(boundsTemp, { padding: [40, 40] });
-        estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
-      } catch (e) {
-        estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
-        return;
-      }
-
-      try {
-        const resH = await convertirTiffAImageOverlay('Villarrica_Humedad.tif', 0.85);
-        capaHum = resH.overlay;
-        rasterHum = resH.georaster;
-        boundsHum = resH.bounds;
-        if (capaActual === 'hum') {
-          if (capaTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
-          capaHum.addTo(map);
-        }
-        estado.textContent = '✅ Capas listas · Cambia entre Temperatura y Humedad con 1 clic';
-      } catch (e) {
-        estado.innerHTML = `⚠️ Temperatura lista, error en Humedad: ${e.message}`;
+      const overlayPane = map.getPane('overlayPane');
+      if (overlayPane) {
+        overlayPane.querySelectorAll('.leaflet-layer, canvas').forEach(el => el.remove());
       }
     }
-    iniciarCapas();
 
     function seleccionarCapa(tipo) {
+      limpiarCapaActual();
       capaActual = tipo;
+      const miToken = renderToken;
 
       document.getElementById('btn-mode-temp').className = 'mode-btn' + (tipo === 'temp' ? ' active-temp' : '');
       document.getElementById('btn-mode-hum').className  = 'mode-btn' + (tipo === 'hum'  ? ' active-hum'  : '');
@@ -355,18 +296,54 @@
         mostrarLeyenda(tipo);
       }
 
-      // Añade únicamente la capa seleccionada y quita la otra del mapa
-      if (capaTemp && map.hasLayer(capaTemp)) map.removeLayer(capaTemp);
-      if (capaHum  && map.hasLayer(capaHum))  map.removeLayer(capaHum);
+      const raster = (tipo === 'temp') ? rasterTemp : (tipo === 'hum' ? rasterHum : null);
+      if (!raster) return;
 
-      if (tipo === 'temp' && capaTemp) {
-        capaTemp.setOpacity(Number(document.getElementById('sld-temp').value) / 100);
-        capaTemp.addTo(map);
-      } else if (tipo === 'hum' && capaHum) {
-        capaHum.setOpacity(Number(document.getElementById('sld-hum').value) / 100);
-        capaHum.addTo(map);
+      const opacidad = Number(document.getElementById(tipo === 'temp' ? 'sld-temp' : 'sld-hum').value) / 100;
+      capaActivaObj = new GeoRasterLayer({
+        georaster: raster,
+        opacity: opacidad,
+        resolution: 256,
+        pixelValuesToColorFn: (values) => {
+          if (miToken !== renderToken || capaActual !== tipo) return null;
+          const [r, g, b] = values;
+          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) return null;
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+      }).addTo(map);
+    }
+
+    async function descargarYParsearTiff(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`No encontrado: ${url} (HTTP ${response.status})`);
+      const arrayBuffer = await response.arrayBuffer();
+      return await parseGeoraster(arrayBuffer);
+    }
+
+    async function iniciarCapas() {
+      const estado = document.getElementById('estado-carga');
+      try {
+        estado.textContent = '⏳ Cargando Villarrica_Temperatura.tif...';
+        rasterTemp = await descargarYParsearTiff('Villarrica_Temperatura.tif');
+        seleccionarCapa('temp');
+        boundsTemp = capaActivaObj.getBounds();
+        map.fitBounds(boundsTemp, { padding: [40, 40] });
+        estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
+      } catch (e) {
+        estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
+        return;
+      }
+
+      try {
+        rasterHum = await descargarYParsearTiff('Villarrica_Humedad.tif');
+        boundsHum = L.latLngBounds([rasterHum.ymin, rasterHum.xmin], [rasterHum.ymax, rasterHum.xmax]);
+        if (capaActual === 'hum') seleccionarCapa('hum');
+        estado.textContent = '✅ Capas listas · Cambia entre Temperatura y Humedad con 1 clic';
+      } catch (e) {
+        estado.innerHTML = `⚠️ Temperatura lista, error en Humedad: ${e.message}`;
       }
     }
+    iniciarCapas();
 
     function centrarArea() {
       if (capaActual === 'hum' && boundsHum) {
@@ -386,11 +363,14 @@
       if (tipo === 'temp') {
         document.getElementById('sld-temp').value = val;
         document.getElementById('pct-temp').textContent = val + '%';
+        if (capaActual !== 'temp') seleccionarCapa('temp');
+        else if (capaActivaObj) capaActivaObj.setOpacity(val / 100);
       } else {
         document.getElementById('sld-hum').value = val;
         document.getElementById('pct-hum').textContent = val + '%';
+        if (capaActual !== 'hum') seleccionarCapa('hum');
+        else if (capaActivaObj) capaActivaObj.setOpacity(val / 100);
       }
-      seleccionarCapa(tipo);
     }
 
     function estimarValorContinuo(r, g, b, stops, minVal, maxVal) {
