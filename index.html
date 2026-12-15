@@ -435,7 +435,7 @@
         rangoHum = resH.cal;
         if (capaActual === 'hum') mostrarLeyenda('hum');
         aplicarCapaActivaEnMapa();
-        estado.textContent = `✅ Diciembre 2026 · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | Índice Hídrico: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
+        estado.textContent = `✅ Diciembre 2026 · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C · Humedad lista`;
       } catch (e) {
         estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temp OK, error en Humedad: ${e.message}</span>`;
       }
@@ -528,11 +528,11 @@
         return { texto: `${valor.toFixed(1)} °C · Foco Crítico de Calor`, sub: 'Suelo desnudo expuesto al sol, galpones y superf. de alta radiación', color: '#dc2626' };
       } else {
         const [h1, h2, h3, h4] = rangoHum.cortes;
-        if (valor < h1) return { texto: `Suelo Desnudo / Superf. Seca (${valor.toFixed(2)})`, sub: 'Suelo desnudo árido, ripio, techos o pavimento sin cobertura vegetal', color: '#92400e' };
-        if (valor < h2) return { texto: `Seco · Baja Retención (${valor.toFixed(2)})`, sub: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol', color: '#b45309' };
-        if (valor < h3) return { texto: `Humedad Moderada (${valor.toFixed(2)})`, sub: 'Praderas urbanas y matorral abierto en equilibrio hídrico', color: '#4d7c0f' };
-        if (valor < h4) return { texto: `Húmedo · Vigor Alto (${valor.toFixed(2)})`, sub: 'Cobertura vegetal activa y arboleda con buena retención', color: '#15803d' };
-        return { texto: `Vegetación Densa / Bosque Nativo (${valor.toFixed(2)})`, sub: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención', color: '#065f46' };
+        if (valor < h1) return { texto: `Suelo Desnudo / Superficie Seca`, sub: 'Suelo desnudo árido, ripio, techos o pavimento sin cobertura vegetal', color: '#92400e' };
+        if (valor < h2) return { texto: `Seco · Baja Retención Hídrica`, sub: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol', color: '#b45309' };
+        if (valor < h3) return { texto: `Humedad Moderada`, sub: 'Praderas urbanas y matorral abierto en equilibrio hídrico', color: '#4d7c0f' };
+        if (valor < h4) return { texto: `Húmedo · Vigor Vegetal Alto`, sub: 'Cobertura vegetal activa y arboleda con buena retención', color: '#15803d' };
+        return { texto: `Vegetación Densa / Bosque Nativo`, sub: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención', color: '#065f46' };
       }
     }
 
@@ -578,19 +578,18 @@
           ]
         };
       } else {
-        const [h1, h2, h3, h4] = rangoHum.cortes.map(v => v.toFixed(2));
         return {
           titulo: 'Humedad Vegetal y Cobertura Urbana',
-          sub: `Diciembre 2026 · Rango observado: ${rangoHum.pMin.toFixed(2)} a ${rangoHum.pMax.toFixed(2)}`,
+          sub: 'Diciembre 2026 · Gradiente de disponibilidad hídrica en superficie',
           gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
-          min: `🟤 ≤ ${rangoHum.pMin.toFixed(2)} (Seco)`,
-          max: `🟢 ≥ ${rangoHum.pMax.toFixed(2)} (Húmedo)`,
+          min: '🟤 Suelo desnudo / Seco',
+          max: '🟢 Bosque nativo / Vegetación densa',
           items: [
-            { color: '#78350f', titulo: `< ${h1} — Suelo Desnudo / Superficie Seca`, desc: 'Suelo desnudo árido, ripio, techos o pavimento sin vegetación' },
-            { color: '#b45309', titulo: `${h1} a ${h2} — Seco (Baja Retención)`, desc: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol' },
-            { color: '#a3e635', titulo: `${h2} a ${h3} — Humedad Moderada`, desc: 'Praderas urbanas y matorral abierto en equilibrio hídrico' },
-            { color: '#16a34a', titulo: `${h3} a ${h4} — Húmedo (Vigor Alto)`, desc: 'Cobertura vegetal activa y arboleda con buena retención' },
-            { color: '#064e3b', titulo: `> ${h4} — Vegetación Densa / Bosque Nativo`, desc: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención' }
+            { color: '#78350f', titulo: 'Suelo Desnudo / Superficie Seca', desc: 'Suelo desnudo árido, ripio, techos o pavimento sin vegetación' },
+            { color: '#b45309', titulo: 'Seco — Baja Retención Hídrica', desc: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol' },
+            { color: '#a3e635', titulo: 'Humedad Moderada', desc: 'Praderas urbanas y matorral abierto en equilibrio hídrico' },
+            { color: '#16a34a', titulo: 'Húmedo — Vigor Vegetal Alto', desc: 'Cobertura vegetal activa y arboleda con buena retención' },
+            { color: '#064e3b', titulo: 'Vegetación Densa / Bosque Nativo', desc: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención' }
           ]
         };
       }
