@@ -264,11 +264,16 @@
     let boundsEstudio = null;
     let capaActual = 'temp';
 
-    async function prepararCapaDesdeGeoTiff(url, opacidadInicial) {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`No se encontró "${url}" (HTTP ${response.status}). Revisa mayúsculas/minúsculas en GitHub.`);
+    async function fetchConRespaldo(urls) {
+      for (const u of urls) {
+        const res = await fetch(encodeURI(u));
+        if (res.ok) return { response: res, nombreUsado: u };
       }
+      throw new Error(`No se encontró ninguno de: ${urls.join(' o ')}`);
+    }
+
+    async function prepararCapaDesdeGeoTiff(listaNombres, opacidadInicial) {
+      const { response } = await fetchConRespaldo(listaNombres);
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
 
@@ -296,7 +301,6 @@
           const a = bandA ? bandA[row][col] : 255;
           const idx = (row * width + col) * 4;
 
-          // Transparencia si el canal alfa es 0, hay NaN o es negro puro (lago)
           if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
             data[idx + 3] = 0;
           } else {
@@ -309,7 +313,6 @@
       }
       ctx.putImageData(imgData, 0, 0);
 
-      // Respaldo universal: toBlob con fallback automático a toDataURL
       let imgUrl;
       try {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -327,21 +330,27 @@
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        estado.textContent = '⏳ Cargando Villarrica_Temperatura.tif...';
-        const resT = await prepararCapaDesdeGeoTiff('Villarrica_Temperatura.tif', 0.85);
+        estado.textContent = '⏳ Cargando capa de Temperatura...';
+        const resT = await prepararCapaDesdeGeoTiff(
+          ['Villarrica_Temperatura (1).tif', 'Villarrica_Temperatura.tif'],
+          0.85
+        );
         capaTemp = resT.overlay;
         rasterTemp = resT.georaster;
         boundsEstudio = resT.bounds;
         map.fitBounds(boundsEstudio, { padding: [40, 40] });
         aplicarCapaActivaEnMapa();
-        estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
+        estado.textContent = '⏳ Temperatura lista · Cargando capa de Humedad...';
       } catch (e) {
         estado.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ ${e.message}</span>`;
         return;
       }
 
       try {
-        const resH = await prepararCapaDesdeGeoTiff('Villarrica_Humedad.tif', 0.85);
+        const resH = await prepararCapaDesdeGeoTiff(
+          ['Villarrica_Humedad (1).tif', 'Villarrica_Humedad.tif'],
+          0.85
+        );
         capaHum = resH.overlay;
         rasterHum = resH.georaster;
         aplicarCapaActivaEnMapa();
