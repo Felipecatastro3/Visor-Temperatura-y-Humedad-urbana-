@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visor Diagnóstico Urbano — Villarrica</title>
+  <title>Visor Diagnóstico Urbano — Villarrica (Diciembre 2026)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -156,7 +156,7 @@
       <div class="brand-badge">🛰️</div>
       <div>
         <div class="brand-title">Diagnóstico Térmico e Hídrico Urbano — Villarrica</div>
-        <div class="brand-sub">Resolución espacial 10 m · Análisis Territorial · Oct – Dic 2026</div>
+        <div class="brand-sub">Resolución espacial 10 m · Análisis Territorial · Diciembre 2026</div>
       </div>
     </div>
     <div class="top-actions">
@@ -208,7 +208,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Analizando rangos reales de las capas...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Analizando rangos de Diciembre 2026...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -407,9 +407,9 @@
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        estado.textContent = '⏳ Calibrando capa de Temperatura...';
+        estado.textContent = '⏳ Calibrando Temperatura Diciembre 2026...';
         const resT = await cargarYCalibrarGeoTiff(
-          ['Villarrica_Temperatura (1).tif', 'Villarrica_Temperatura.tif'],
+          ['Villarrica_Temperatura diciembre.tif', 'Villarrica_Temperatura.tif'],
           0.85, 'temp'
         );
         capaTemp = resT.overlay;
@@ -419,7 +419,7 @@
         map.fitBounds(boundsEstudio, { padding: [40, 40] });
         if (capaActual === 'temp') mostrarLeyenda('temp');
         aplicarCapaActivaEnMapa();
-        estado.textContent = `⏳ Temp (${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C) · Calibrando Humedad...`;
+        estado.textContent = `⏳ Temp (${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C) · Calibrando Humedad Diciembre 2026...`;
       } catch (e) {
         estado.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ ${e.message}</span>`;
         return;
@@ -427,7 +427,7 @@
 
       try {
         const resH = await cargarYCalibrarGeoTiff(
-          ['Villarrica_Humedad (1).tif', 'Villarrica_Humedad.tif'],
+          ['Villarrica_Humedad diciembre.tif', 'Villarrica_Humedad.tif'],
           0.85, 'hum'
         );
         capaHum = resH.overlay;
@@ -435,7 +435,7 @@
         rangoHum = resH.cal;
         if (capaActual === 'hum') mostrarLeyenda('hum');
         aplicarCapaActivaEnMapa();
-        estado.textContent = `✅ Calibrado · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | Índice Hídrico: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
+        estado.textContent = `✅ Diciembre 2026 · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | Índice Hídrico: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
       } catch (e) {
         estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temp OK, error en Humedad: ${e.message}</span>`;
       }
@@ -546,7 +546,7 @@
       marcador = L.circleMarker([lat, lng], { radius: 7, color: '#0f172a', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map);
       marcador.bindPopup(`
         <div style="font-size:12px; line-height:1.5; min-width:240px; color:#0f172a;">
-          <div style="font-weight:700; color:#0284c7; margin-bottom:2px;">📍 Diagnóstico del Punto</div>
+          <div style="font-weight:700; color:#0284c7; margin-bottom:2px;">📍 Diagnóstico del Punto (Dic 2026)</div>
           <div style="color:#64748b; font-size:11px; margin-bottom:8px;">Lat ${lat.toFixed(5)} · Lon ${lng.toFixed(5)}</div>
           <div style="margin-bottom:6px;"><div>🌡️ <strong style="color:${resT.color}">${resT.texto}</strong></div><div style="font-size:10.5px; color:#475569; margin-left:18px;">${resT.sub}</div></div>
           <div><div>🌿 <strong style="color:${resH.color}">${resH.texto}</strong></div><div style="font-size:10.5px; color:#475569; margin-left:18px;">${resH.sub}</div></div>
@@ -565,7 +565,7 @@
         const [c1, c2, c3, c4] = rangoTemp.cortes.map(v => v.toFixed(1));
         return {
           titulo: 'Temperatura Superficial Urbana (°C)',
-          sub: `Rango observado en el ráster: ${rangoTemp.pMin.toFixed(1)} °C a ${rangoTemp.pMax.toFixed(1)} °C`,
+          sub: `Diciembre 2026 · Rango observado: ${rangoTemp.pMin.toFixed(1)} °C a ${rangoTemp.pMax.toFixed(1)} °C`,
           gradiente: 'linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047, #f97316, #b91c1c)',
           min: `❄️ ≤ ${rangoTemp.pMin.toFixed(1)} °C`,
           max: `🔥 ≥ ${rangoTemp.pMax.toFixed(1)} °C`,
@@ -581,7 +581,7 @@
         const [h1, h2, h3, h4] = rangoHum.cortes.map(v => v.toFixed(2));
         return {
           titulo: 'Humedad Vegetal y Cobertura Urbana',
-          sub: `Rango observado en el ráster: ${rangoHum.pMin.toFixed(2)} a ${rangoHum.pMax.toFixed(2)}`,
+          sub: `Diciembre 2026 · Rango observado: ${rangoHum.pMin.toFixed(2)} a ${rangoHum.pMax.toFixed(2)}`,
           gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
           min: `🟤 ≤ ${rangoHum.pMin.toFixed(2)} (Seco)`,
           max: `🟢 ≥ ${rangoHum.pMax.toFixed(2)} (Húmedo)`,
