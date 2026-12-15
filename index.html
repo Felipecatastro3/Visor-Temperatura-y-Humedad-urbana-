@@ -61,7 +61,7 @@
       border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     #panel-izq { bottom: 18px; left: 18px; width: 415px; max-width: calc(100vw - 36px); }
-    #panel-der { bottom: 18px; right: 18px; width: 375px; max-width: calc(100vw - 36px); }
+    #panel-der { bottom: 18px; right: 18px; width: 385px; max-width: calc(100vw - 36px); }
     .panel-body { padding: 14px 16px; }
 
     .layer-switcher {
@@ -161,7 +161,6 @@
     </div>
     <div class="top-actions">
       <button class="pill-btn active" id="btn-base-sat" onclick="cambiarMapaBase('sat')">🛰️ Satélite HD</button>
-      <button class="pill-btn" id="btn-base-light" onclick="cambiarMapaBase('light')">☀️ Claro</button>
       <button class="pill-btn" id="btn-base-streets" onclick="cambiarMapaBase('streets')">🗺️ Calles</button>
       <button class="pill-btn" onclick="centrarArea()">🎯 Centrar Área</button>
     </div>
@@ -209,7 +208,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Decodificando GeoTIFF...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Analizando rangos reales de ambos GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -221,7 +220,7 @@
 
   <aside id="panel-der" class="panel">
     <div class="panel-header">
-      <span>🎨 Simbología Interactiva</span>
+      <span>🎨 Simbología Calibrada</span>
       <button class="btn-toggle" onclick="togglePanel('body-der', this)">Ocultar</button>
     </div>
     <div id="body-der" class="panel-body">
@@ -246,7 +245,6 @@
 
     const baseLayers = {
       sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: 'Satélite Google | Sentinel-2 & Landsat', maxZoom: 20 }),
-      light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 }),
       streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 })
     };
     let mapaBaseActual = baseLayers.sat.addTo(map);
@@ -255,7 +253,6 @@
       map.removeLayer(mapaBaseActual);
       mapaBaseActual = baseLayers[tipo].addTo(map);
       document.getElementById('btn-base-sat').classList.toggle('active', tipo === 'sat');
-      document.getElementById('btn-base-light').classList.toggle('active', tipo === 'light');
       document.getElementById('btn-base-streets').classList.toggle('active', tipo === 'streets');
     }
 
@@ -263,6 +260,42 @@
     let datosTemp = null, datosHum = null;
     let boundsEstudio = null;
     let capaActual = 'temp';
+
+    // Paletas exactas de exportación de Google Earth Engine
+    const PALETA_TEMP = [[29,78,216],[56,189,248],[253,224,71],[249,115,22],[185,28,28]];
+    const PALETA_HUM  = [[120,53,15],[180,83,9],[163,230,53],[22,163,74],[6,78,59]];
+
+    // Rangos calibrados dinámicamente según los datos reales leídos en los .tif
+    let rangoTemp = { min: 18.0, max: 35.0, pMin: 18.0, pMax: 35.0, cortes: [21.4, 24.8, 28.2, 31.6] };
+    let rangoHum  = { min: -0.20, max: 0.50, pMin: -0.20, pMax: 0.50, cortes: [-0.06, 0.08, 0.22, 0.36] };
+
+    function estimarValorDesdeRGB(r, g, b, stops, minVal, maxVal) {
+      let mejorT = 0, minDist = Infinity;
+      const numTramos = stops.length - 1;
+      for (let i = 0; i < numTramos; i++) {
+        const c1 = stops[i], c2 = stops[i + 1];
+        const vx = c2[0] - c1[0], vy = c2[1] - c1[1], vz = c2[2] - c1[2];
+        const wx = r - c1[0], wy = g - c1[1], wz = b - c1[2];
+        const len2 = vx * vx + vy * vy + vz * vz;
+        let t = len2 > 0 ? Math.max(0, Math.min(1, (wx * vx + wy * vy + wz * vz) / len2)) : 0;
+        const dist = Math.hypot(r - (c1[0] + t * vx), g - (c1[1] + t * vy), b - (c1[2] + t * vz));
+        if (dist < minDist) { minDist = dist; mejorT = (i + t) / numTramos; }
+      }
+      return minVal + mejorT * (maxVal - minVal);
+    }
+
+    function interpolarColorDesdeValor(val, stops, minVal, maxVal) {
+      const norm = Math.max(0, Math.min(1, (val - minVal) / (maxVal - minVal || 1)));
+      const pos = norm * (stops.length - 1);
+      const idx = Math.min(stops.length - 2, Math.floor(pos));
+      const t = pos - idx;
+      const c1 = stops[idx], c2 = stops[idx + 1];
+      return [
+        Math.round(c1[0] + t * (c2[0] - c1[0])),
+        Math.round(c1[1] + t * (c2[1] - c1[1])),
+        Math.round(c1[2] + t * (c2[2] - c1[2]))
+      ];
+    }
 
     async function fetchConRespaldo(urls) {
       for (const u of urls) {
@@ -272,8 +305,8 @@
       throw new Error(`No se encontró ninguno de: ${urls.join(' o ')}`);
     }
 
-    // Decodificación nativa con geotiff.js (soporta LZW, Deflate, Tiles y 3 o 4 bandas RGBA)
-    async function cargarGeoTiffNativo(listaNombres, opacidadInicial) {
+    // Lee el GeoTIFF, detecta si es RGB o banda física directa y calcula sus estadísticos reales
+    async function cargarYCalibrarGeoTiff(listaNombres, opacidadInicial, tipo) {
       const response = await fetchConRespaldo(listaNombres);
       const arrayBuffer = await response.arrayBuffer();
       const tiff = await GeoTIFF.fromArrayBuffer(arrayBuffer);
@@ -281,10 +314,53 @@
 
       const width = image.getWidth();
       const height = image.getHeight();
-      const bbox = image.getBoundingBox(); // [xmin, ymin, xmax, ymax]
+      const bbox = image.getBoundingBox();
       const rasters = await image.readRasters({ interleave: true });
       const samplesPerPixel = image.getSamplesPerPixel();
+      const esBandaUnica = samplesPerPixel < 3;
 
+      const totalPixels = width * height;
+      const muestras = [];
+      const pasoMuestreo = Math.max(1, Math.floor(totalPixels / 15000));
+
+      // Primera pasada: muestreo de valores reales para calibrar rangos
+      for (let i = 0; i < totalPixels; i += pasoMuestreo) {
+        const srcIdx = i * samplesPerPixel;
+        if (esBandaUnica) {
+          const v = rasters[srcIdx];
+          if (!isNaN(v) && v !== 0 && v > -9000 && v < 9000) muestras.push(v);
+        } else {
+          const r = rasters[srcIdx], g = rasters[srcIdx + 1], b = rasters[srcIdx + 2];
+          const a = samplesPerPixel >= 4 ? rasters[srcIdx + 3] : 255;
+          if (a !== 0 && !isNaN(r) && !(r < 10 && g < 10 && b < 10)) {
+            const val = tipo === 'temp'
+              ? estimarValorDesdeRGB(r, g, b, PALETA_TEMP, 18.0, 35.0)
+              : estimarValorDesdeRGB(r, g, b, PALETA_HUM, -0.20, 0.50);
+            muestras.push(val);
+          }
+        }
+      }
+
+      muestras.sort((a, b) => a - b);
+      const p02 = muestras.length ? muestras[Math.floor(muestras.length * 0.02)] : (tipo === 'temp' ? 18.0 : -0.20);
+      const p98 = muestras.length ? muestras[Math.floor(muestras.length * 0.98)] : (tipo === 'temp' ? 35.0 : 0.50);
+      const span = (p98 - p02) || 1;
+
+      const cal = {
+        esBandaUnica,
+        min: tipo === 'temp' ? 18.0 : -0.20,
+        max: tipo === 'temp' ? 35.0 : 0.50,
+        pMin: p02,
+        pMax: p98,
+        cortes: [
+          p02 + span * 0.20,
+          p02 + span * 0.40,
+          p02 + span * 0.60,
+          p02 + span * 0.80
+        ]
+      };
+
+      // Segunda pasada: construcción del PNG transparente en memoria
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -292,23 +368,30 @@
       const imgData = ctx.createImageData(width, height);
       const out = imgData.data;
 
-      const totalPixels = width * height;
       for (let i = 0; i < totalPixels; i++) {
         const srcIdx = i * samplesPerPixel;
         const dstIdx = i * 4;
 
-        const r = rasters[srcIdx];
-        const g = samplesPerPixel >= 3 ? rasters[srcIdx + 1] : r;
-        const b = samplesPerPixel >= 3 ? rasters[srcIdx + 2] : r;
-        const a = samplesPerPixel >= 4 ? rasters[srcIdx + 3] : 255;
-
-        if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
-          out[dstIdx + 3] = 0;
+        if (esBandaUnica) {
+          const v = rasters[srcIdx];
+          if (isNaN(v) || v === 0 || v <= -9000 || v >= 9000) {
+            out[dstIdx + 3] = 0;
+          } else {
+            const [r, g, b] = interpolarColorDesdeValor(
+              v,
+              tipo === 'temp' ? PALETA_TEMP : PALETA_HUM,
+              p02, p98
+            );
+            out[dstIdx] = r; out[dstIdx + 1] = g; out[dstIdx + 2] = b; out[dstIdx + 3] = 255;
+          }
         } else {
-          out[dstIdx] = r;
-          out[dstIdx + 1] = g;
-          out[dstIdx + 2] = b;
-          out[dstIdx + 3] = 255;
+          const r = rasters[srcIdx], g = rasters[srcIdx + 1], b = rasters[srcIdx + 2];
+          const a = samplesPerPixel >= 4 ? rasters[srcIdx + 3] : 255;
+          if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
+            out[dstIdx + 3] = 0;
+          } else {
+            out[dstIdx] = r; out[dstIdx + 1] = g; out[dstIdx + 2] = b; out[dstIdx + 3] = 255;
+          }
         }
       }
       ctx.putImageData(imgData, 0, 0);
@@ -321,40 +404,45 @@
       return {
         overlay,
         bounds,
-        meta: { width, height, bbox, rasters, samplesPerPixel }
+        cal,
+        meta: { width, height, bbox, rasters, samplesPerPixel, esBandaUnica, cal }
       };
     }
 
     async function iniciarCapas() {
       const estado = document.getElementById('estado-carga');
       try {
-        estado.textContent = '⏳ Cargando capa de Temperatura...';
-        const resT = await cargarGeoTiffNativo(
+        estado.textContent = '⏳ Calibrando capa de Temperatura...';
+        const resT = await cargarYCalibrarGeoTiff(
           ['Villarrica_Temperatura (1).tif', 'Villarrica_Temperatura.tif'],
-          0.85
+          0.85, 'temp'
         );
         capaTemp = resT.overlay;
         datosTemp = resT.meta;
+        rangoTemp = resT.cal;
         boundsEstudio = resT.bounds;
         map.fitBounds(boundsEstudio, { padding: [40, 40] });
+        if (capaActual === 'temp') mostrarLeyenda('temp');
         aplicarCapaActivaEnMapa();
-        estado.textContent = '⏳ Temperatura lista · Cargando capa de Humedad...';
+        estado.textContent = `⏳ Temp (${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C) · Calibrando Humedad...`;
       } catch (e) {
         estado.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ ${e.message}</span>`;
         return;
       }
 
       try {
-        const resH = await cargarGeoTiffNativo(
+        const resH = await cargarYCalibrarGeoTiff(
           ['Villarrica_Humedad (1).tif', 'Villarrica_Humedad.tif'],
-          0.85
+          0.85, 'hum'
         );
         capaHum = resH.overlay;
         datosHum = resH.meta;
+        rangoHum = resH.cal;
+        if (capaActual === 'hum') mostrarLeyenda('hum');
         aplicarCapaActivaEnMapa();
-        estado.textContent = '✅ Capas listas · Cambio instantáneo (0 ms)';
+        estado.textContent = `✅ Calibrado · Temp: ${rangoTemp.pMin.toFixed(1)}–${rangoTemp.pMax.toFixed(1)} °C | NDMI: ${rangoHum.pMin.toFixed(2)}–${rangoHum.pMax.toFixed(2)}`;
       } catch (e) {
-        estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temperatura OK, error en Humedad: ${e.message}</span>`;
+        estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temp OK, error en Humedad: ${e.message}</span>`;
       }
     }
     iniciarCapas();
@@ -405,24 +493,9 @@
       seleccionarCapa(tipo);
     }
 
-    function estimarValorContinuo(r, g, b, stops, minVal, maxVal) {
-      let mejorT = 0, minDist = Infinity;
-      const numTramos = stops.length - 1;
-      for (let i = 0; i < numTramos; i++) {
-        const c1 = stops[i], c2 = stops[i + 1];
-        const vx = c2[0] - c1[0], vy = c2[1] - c1[1], vz = c2[2] - c1[2];
-        const wx = r - c1[0], wy = g - c1[1], wz = b - c1[2];
-        const len2 = vx * vx + vy * vy + vz * vz;
-        let t = len2 > 0 ? Math.max(0, Math.min(1, (wx * vx + wy * vy + wz * vz) / len2)) : 0;
-        const dist = Math.hypot(r - (c1[0] + t * vx), g - (c1[1] + t * vy), b - (c1[2] + t * vz));
-        if (dist < minDist) { minDist = dist; mejorT = (i + t) / numTramos; }
-      }
-      return minVal + mejorT * (maxVal - minVal);
-    }
-
     function inspeccionarPunto(meta, lat, lng, tipo) {
       if (!meta) return { texto: 'Cargando datos...', sub: '', color: '#64748b' };
-      const { width, height, bbox, rasters, samplesPerPixel } = meta;
+      const { width, height, bbox, rasters, samplesPerPixel, esBandaUnica } = meta;
       const [xmin, ymin, xmax, ymax] = bbox;
 
       const col = Math.floor(((lng - xmin) / (xmax - xmin)) * width);
@@ -433,29 +506,38 @@
       }
 
       const idx = (row * width + col) * samplesPerPixel;
-      const r = rasters[idx];
-      const g = samplesPerPixel >= 3 ? rasters[idx + 1] : r;
-      const b = samplesPerPixel >= 3 ? rasters[idx + 2] : r;
-      const a = samplesPerPixel >= 4 ? rasters[idx + 3] : 255;
+      let valor;
 
-      if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
-        return { texto: 'Cuerpo de agua (Lago / Río)', sub: 'Superficie hídrica enmascarada', color: '#0284c7' };
+      if (esBandaUnica) {
+        valor = rasters[idx];
+        if (isNaN(valor) || valor === 0 || valor <= -9000 || valor >= 9000) {
+          return { texto: 'Cuerpo de agua (Lago / Río)', sub: 'Superficie hídrica enmascarada', color: '#0284c7' };
+        }
+      } else {
+        const r = rasters[idx], g = rasters[idx + 1], b = rasters[idx + 2];
+        const a = samplesPerPixel >= 4 ? rasters[idx + 3] : 255;
+        if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
+          return { texto: 'Cuerpo de agua (Lago / Río)', sub: 'Superficie hídrica enmascarada', color: '#0284c7' };
+        }
+        valor = tipo === 'temp'
+          ? estimarValorDesdeRGB(r, g, b, PALETA_TEMP, 18.0, 35.0)
+          : estimarValorDesdeRGB(r, g, b, PALETA_HUM, -0.20, 0.50);
       }
 
       if (tipo === 'temp') {
-        const tempC = estimarValorContinuo(r, g, b, [[29,78,216],[56,189,248],[253,224,71],[249,115,22],[185,28,28]], 18.0, 35.0);
-        if (tempC < 20) return { texto: `${tempC.toFixed(1)} °C · Zona Fresca`, sub: 'Arbolado denso o sombra ribereña', color: '#1d4ed8' };
-        if (tempC < 24) return { texto: `${tempC.toFixed(1)} °C · Confort Térmico`, sub: 'Parques y áreas verdes activas', color: '#0284c7' };
-        if (tempC < 28) return { texto: `${tempC.toFixed(1)} °C · Templado Urbano`, sub: 'Tejido residencial de densidad media', color: '#b45309' };
-        if (tempC < 32) return { texto: `${tempC.toFixed(1)} °C · Isla de Calor Moderada`, sub: 'Techumbres y pavimentos expuestos', color: '#ea580c' };
-        return { texto: `${tempC.toFixed(1)} °C · Foco Crítico de Calor`, sub: 'Alta radiación superficial · Prioridad arbolado', color: '#dc2626' };
+        const [c1, c2, c3, c4] = rangoTemp.cortes;
+        if (valor < c1) return { texto: `${valor.toFixed(1)} °C · Zona Fresca`, sub: 'Arbolado denso o sombra ribereña', color: '#1d4ed8' };
+        if (valor < c2) return { texto: `${valor.toFixed(1)} °C · Confort Térmico`, sub: 'Parques y áreas verdes activas', color: '#0284c7' };
+        if (valor < c3) return { texto: `${valor.toFixed(1)} °C · Templado Urbano`, sub: 'Tejido residencial de densidad media', color: '#b45309' };
+        if (valor < c4) return { texto: `${valor.toFixed(1)} °C · Isla de Calor Moderada`, sub: 'Techumbres y pavimentos expuestos', color: '#ea580c' };
+        return { texto: `${valor.toFixed(1)} °C · Foco Crítico de Calor`, sub: 'Alta radiación superficial · Prioridad arbolado', color: '#dc2626' };
       } else {
-        const ndmi = estimarValorContinuo(r, g, b, [[120,53,15],[180,83,9],[163,230,53],[22,163,74],[6,78,59]], -0.20, 0.50);
-        if (ndmi < 0) return { texto: `Construcción / Muy Seco (NDMI ${ndmi.toFixed(2)})`, sub: 'Techo, pavimento o superficie impermeable', color: '#92400e' };
-        if (ndmi < 0.15) return { texto: `Seco · Baja Retención (NDMI ${ndmi.toFixed(2)})`, sub: 'Vegetación abierta con estrés hídrico', color: '#b45309' };
-        if (ndmi < 0.30) return { texto: `Humedad Moderada (NDMI ${ndmi.toFixed(2)})`, sub: 'Praderas urbanas en equilibrio', color: '#4d7c0f' };
-        if (ndmi < 0.42) return { texto: `Húmedo · Vigor Alto (NDMI ${ndmi.toFixed(2)})`, sub: 'Cobertura vegetal activa y saludable', color: '#15803d' };
-        return { texto: `Muy Húmedo · Saturación (NDMI ${ndmi.toFixed(2)})`, sub: 'Vegetación densa y corredor hídrico', color: '#065f46' };
+        const [h1, h2, h3, h4] = rangoHum.cortes;
+        if (valor < h1) return { texto: `Impermeable / Muy Seco (NDMI ${valor.toFixed(2)})`, sub: 'Techo, pavimento o superficie sin cobertura vegetal', color: '#92400e' };
+        if (valor < h2) return { texto: `Seco · Baja Retención (NDMI ${valor.toFixed(2)})`, sub: 'Vegetación abierta o suelo expuesto', color: '#b45309' };
+        if (valor < h3) return { texto: `Humedad Moderada (NDMI ${valor.toFixed(2)})`, sub: 'Praderas urbanas y áreas verdes en equilibrio', color: '#4d7c0f' };
+        if (valor < h4) return { texto: `Húmedo · Vigor Alto (NDMI ${valor.toFixed(2)})`, sub: 'Cobertura vegetal activa y saludable', color: '#15803d' };
+        return { texto: `Muy Húmedo · Saturación (NDMI ${valor.toFixed(2)})`, sub: 'Vegetación ribereña densa y bosque nativo', color: '#065f46' };
       }
     }
 
@@ -483,37 +565,44 @@
       `;
     });
 
-    const diccionarioLeyendas = {
-      temp: {
-        titulo: 'Temperatura Superficial Urbana (°C)',
-        sub: 'Downscaling 10 m · Sentinel-2 & Landsat 8/9',
-        gradiente: 'linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047, #f97316, #b91c1c)',
-        min: '❄️ < 20 °C (Fresco)', max: '🔥 > 32 °C (Calor crítico)',
-        items: [
-          { color: '#1d4ed8', titulo: '< 20 °C — Zona Fresca', desc: 'Arbolado denso, parques sombríos y quebradas húmedas' },
-          { color: '#38bdf8', titulo: '20 – 24 °C — Confort Térmico', desc: 'Áreas verdes activas y bordes vegetados' },
-          { color: '#fde047', titulo: '24 – 28 °C — Templado', desc: 'Tejido residencial de densidad media con patios' },
-          { color: '#f97316', titulo: '28 – 32 °C — Isla de Calor Moderada', desc: 'Techumbres metálicas y calles pavimentadas' },
-          { color: '#b91c1c', titulo: '> 32 °C — Foco Crítico de Calor', desc: 'Galpones, comercio denso y suelo desnudo' }
-        ]
-      },
-      hum: {
-        titulo: 'Humedad Vegetal y Cobertura Urbana',
-        sub: 'Disponibilidad hídrica del dosel y superficies (10 m)',
-        gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
-        min: '🟤 Construcción / Muy seco', max: '🟢 Saturación hídrica alta',
-        items: [
-          { color: '#78350f', titulo: 'Construcción / Muy Seco (< 0)', desc: 'Techos, pavimentos, edificaciones o suelo sin humedad' },
-          { color: '#b45309', titulo: 'Seco — Baja Retención Hídrica', desc: 'Vegetación abierta o pastizal expuesto al sol' },
-          { color: '#a3e635', titulo: 'Humedad Moderada — Equilibrio', desc: 'Praderas urbanas y áreas verdes en transición' },
-          { color: '#16a34a', titulo: 'Húmedo — Vigor Hídrico Alto', desc: 'Cobertura vegetal activa con buena retención' },
-          { color: '#064e3b', titulo: 'Muy Húmedo — Saturación Alta', desc: 'Vegetación ribereña densa y bosque nativo' }
-        ]
+    function obtenerLeyendaCalibrada(tipo) {
+      if (tipo === 'temp') {
+        const [c1, c2, c3, c4] = rangoTemp.cortes.map(v => v.toFixed(1));
+        return {
+          titulo: 'Temperatura Superficial Urbana (°C)',
+          sub: `Rango observado en el ráster: ${rangoTemp.pMin.toFixed(1)} °C a ${rangoTemp.pMax.toFixed(1)} °C`,
+          gradiente: 'linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047, #f97316, #b91c1c)',
+          min: `❄️ ≤ ${rangoTemp.pMin.toFixed(1)} °C`,
+          max: `🔥 ≥ ${rangoTemp.pMax.toFixed(1)} °C`,
+          items: [
+            { color: '#1d4ed8', titulo: `< ${c1} °C — Zona Fresca`, desc: 'Arbolado denso, parques sombríos y quebradas húmedas' },
+            { color: '#38bdf8', titulo: `${c1} – ${c2} °C — Confort Térmico`, desc: 'Áreas verdes activas y bordes vegetados' },
+            { color: '#fde047', titulo: `${c2} – ${c3} °C — Templado`, desc: 'Tejido residencial de densidad media con patios' },
+            { color: '#f97316', titulo: `${c3} – ${c4} °C — Isla de Calor Moderada`, desc: 'Techumbres metálicas y calles pavimentadas' },
+            { color: '#b91c1c', titulo: `> ${c4} °C — Foco Crítico de Calor`, desc: 'Galpones, comercio denso y suelo desnudo' }
+          ]
+        };
+      } else {
+        const [h1, h2, h3, h4] = rangoHum.cortes.map(v => v.toFixed(2));
+        return {
+          titulo: 'Humedad Vegetal y Cobertura Urbana (NDMI)',
+          sub: `Rango observado en el ráster: ${rangoHum.pMin.toFixed(2)} a ${rangoHum.pMax.toFixed(2)}`,
+          gradiente: 'linear-gradient(90deg, #78350f, #b45309, #a3e635, #16a34a, #064e3b)',
+          min: `🟤 ≤ ${rangoHum.pMin.toFixed(2)} (Seco)`,
+          max: `🟢 ≥ ${rangoHum.pMax.toFixed(2)} (Húmedo)`,
+          items: [
+            { color: '#78350f', titulo: `< ${h1} — Impermeable / Muy Seco`, desc: 'Techos, pavimentos, edificaciones o suelo sin humedad' },
+            { color: '#b45309', titulo: `${h1} a ${h2} — Seco (Baja Retención)`, desc: 'Vegetación abierta o pastizal expuesto al sol' },
+            { color: '#a3e635', titulo: `${h2} a ${h3} — Humedad Moderada`, desc: 'Praderas urbanas y áreas verdes en transición' },
+            { color: '#16a34a', titulo: `${h3} a ${h4} — Húmedo (Vigor Alto)`, desc: 'Cobertura vegetal activa con buena retención' },
+            { color: '#064e3b', titulo: `> ${h4} — Muy Húmedo (Saturación)`, desc: 'Vegetación ribereña densa y bosque nativo' }
+          ]
+        };
       }
-    };
+    }
 
     function mostrarLeyenda(tipo) {
-      const data = diccionarioLeyendas[tipo];
+      const data = obtenerLeyendaCalibrada(tipo);
       document.getElementById('btn-tab-temp').classList.toggle('active', tipo === 'temp');
       document.getElementById('btn-tab-hum').classList.toggle('active', tipo === 'hum');
       document.getElementById('ley-titulo').textContent = data.titulo;
