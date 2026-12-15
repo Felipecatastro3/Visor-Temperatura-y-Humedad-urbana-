@@ -209,7 +209,7 @@
 
       <div class="inspector-card">
         <div class="inspector-title">📍 INSPECTOR INTERACTIVO EN TIEMPO REAL</div>
-        <div class="inspector-coords" id="estado-carga">⏳ Cargando capas satelitales...</div>
+        <div class="inspector-coords" id="estado-carga">⏳ Iniciando lectura de GeoTIFF...</div>
         <div class="inspector-readings" id="info-clic">
           <div class="reading-pill" style="color: #64748b; font-weight: 500;">
             Haz clic en cualquier punto del mapa para leer temperatura exacta (°C), humedad y diagnóstico urbano.
@@ -266,12 +266,16 @@
 
     async function prepararCapaDesdeGeoTiff(url, opacidadInicial) {
       const response = await fetch(url);
-      if (!response.ok) throw new Error(`No encontrado: ${url} (HTTP ${response.status})`);
+      if (!response.ok) {
+        throw new Error(`No se encontró "${url}" (HTTP ${response.status}). Revisa mayúsculas/minúsculas en GitHub.`);
+      }
       const arrayBuffer = await response.arrayBuffer();
       const georaster = await parseGeoraster(arrayBuffer);
 
       const width = georaster.numberOfColumns;
       const height = georaster.numberOfRows;
+      const numBands = georaster.values.length;
+
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -280,17 +284,20 @@
       const data = imgData.data;
 
       const bandR = georaster.values[0];
-      const bandG = georaster.values[1] || georaster.values[0];
-      const bandB = georaster.values[2] || georaster.values[0];
+      const bandG = numBands >= 3 ? georaster.values[1] : bandR;
+      const bandB = numBands >= 3 ? georaster.values[2] : bandR;
+      const bandA = numBands >= 4 ? georaster.values[3] : null;
 
       for (let row = 0; row < height; row++) {
         for (let col = 0; col < width; col++) {
           const r = bandR[row][col];
           const g = bandG[row][col];
           const b = bandB[row][col];
+          const a = bandA ? bandA[row][col] : 255;
           const idx = (row * width + col) * 4;
 
-          if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
+          // Transparencia si el canal alfa es 0, hay NaN o es negro puro (lago)
+          if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
             data[idx + 3] = 0;
           } else {
             data[idx] = r;
@@ -302,10 +309,17 @@
       }
       ctx.putImageData(imgData, 0, 0);
 
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      const blobUrl = URL.createObjectURL(blob);
+      // Respaldo universal: toBlob con fallback automático a toDataURL
+      let imgUrl;
+      try {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        imgUrl = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+      } catch (err) {
+        imgUrl = canvas.toDataURL('image/png');
+      }
+
       const bounds = L.latLngBounds([georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]);
-      const overlay = L.imageOverlay(blobUrl, bounds, { opacity: opacidadInicial, interactive: false });
+      const overlay = L.imageOverlay(imgUrl, bounds, { opacity: opacidadInicial, interactive: false });
 
       return { overlay, georaster, bounds };
     }
@@ -322,7 +336,7 @@
         aplicarCapaActivaEnMapa();
         estado.textContent = '⏳ Temperatura lista · Cargando Villarrica_Humedad.tif...';
       } catch (e) {
-        estado.innerHTML = `⚠️ Error en Temperatura: ${e.message}`;
+        estado.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ ${e.message}</span>`;
         return;
       }
 
@@ -333,7 +347,7 @@
         aplicarCapaActivaEnMapa();
         estado.textContent = '✅ Capas listas · Cambio instantáneo (0 ms)';
       } catch (e) {
-        estado.innerHTML = `⚠️ Temperatura lista, error en Humedad: ${e.message}`;
+        estado.innerHTML = `<span style="color:#d97706; font-weight:700;">⚠️ Temperatura OK, error en Humedad: ${e.message}</span>`;
       }
     }
     iniciarCapas();
@@ -408,7 +422,8 @@
         return { texto: 'Fuera de cobertura', sub: 'Haz clic dentro del área de estudio', color: '#64748b' };
       }
       const r = values[0][row][col], g = values[1] ? values[1][row][col] : 0, b = values[2] ? values[2][row][col] : 0;
-      if ((r < 12 && g < 12 && b < 12) || isNaN(r)) {
+      const a = values[3] ? values[3][row][col] : 255;
+      if (a === 0 || isNaN(r) || (r < 10 && g < 10 && b < 10)) {
         return { texto: 'Cuerpo de agua (Lago / Río)', sub: 'Superficie hídrica enmascarada', color: '#0284c7' };
       }
 
