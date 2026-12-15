@@ -265,7 +265,7 @@
     const PALETA_HUM  = [[120,53,15],[180,83,9],[163,230,53],[22,163,74],[6,78,59]];
 
     let rangoTemp = { min: 18.0, max: 35.0, pMin: 20.6, pMax: 32.7, cortes: [23.0, 25.4, 27.8, 30.3] };
-    let rangoHum  = { min: -0.20, max: 0.50, pMin: -0.20, pMax: 0.50, cortes: [-0.06, 0.08, 0.22, 0.36] };
+    let rangoHum  = { min: -0.20, max: 0.50, pMin: -0.17, pMax: 0.50, cortes: [-0.04, 0.10, 0.23, 0.37] };
 
     function estimarValorDesdeRGB(r, g, b, stops, minVal, maxVal) {
       let mejorT = 0, minDist = Infinity;
@@ -532,7 +532,7 @@
         if (valor < h2) return { texto: `Seco · Baja Retención (${valor.toFixed(2)})`, sub: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol', color: '#b45309' };
         if (valor < h3) return { texto: `Humedad Moderada (${valor.toFixed(2)})`, sub: 'Praderas urbanas y matorral abierto en equilibrio hídrico', color: '#4d7c0f' };
         if (valor < h4) return { texto: `Húmedo · Vigor Alto (${valor.toFixed(2)})`, sub: 'Cobertura vegetal activa y arboleda con buena retención', color: '#15803d' };
-        return { texto: `Muy Húmedo · Saturación (${valor.toFixed(2)})`, sub: 'Vegetación ribereña densa, humedales y bosque nativo', color: '#065f46' };
+        return { texto: `Vegetación Densa / Bosque Nativo (${valor.toFixed(2)})`, sub: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención', color: '#065f46' };
       }
     }
 
@@ -590,7 +590,7 @@
             { color: '#b45309', titulo: `${h1} a ${h2} — Seco (Baja Retención)`, desc: 'Suelo parcialmente desnudo o pastizal seco expuesto al sol' },
             { color: '#a3e635', titulo: `${h2} a ${h3} — Humedad Moderada`, desc: 'Praderas urbanas y matorral abierto en equilibrio hídrico' },
             { color: '#16a34a', titulo: `${h3} a ${h4} — Húmedo (Vigor Alto)`, desc: 'Cobertura vegetal activa y arboleda con buena retención' },
-            { color: '#064e3b', titulo: `> ${h4} — Muy Húmedo (Saturación)`, desc: 'Vegetación ribereña densa, humedales y bosque nativo' }
+            { color: '#064e3b', titulo: `> ${h4} — Vegetación Densa / Bosque Nativo`, desc: 'Vegetación densa, bosque nativo y dosel arbóreo de alta retención' }
           ]
         };
       }
